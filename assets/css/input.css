@@ -774,34 +774,6 @@ h3 { font-size: 16px; font-weight: 700; }
   }
   .carousel-arrow--previous { left: max(16px,calc(50% - var(--spotlight-main-width) / 2 - 316px)); }
   .carousel-arrow--next { right: max(16px,calc(50% - var(--spotlight-main-width) / 2 - 316px)); }
-  .carousel-arrow .ui-icon {
-    position: relative;
-    width: 15px;
-    height: 13px;
-    background: none;
-    mask: none;
-  }
-  .carousel-arrow .ui-icon--arrow-left { transform: scaleX(-1); }
-  .carousel-arrow .ui-icon::before,.carousel-arrow .ui-icon::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 auto;
-    pointer-events: none;
-  }
-  .carousel-arrow .ui-icon::before {
-    width: 15.001px;
-    background: url("../icons/release5/spotlight-arrow.svg") right center no-repeat;
-    transition: opacity .16s ease;
-  }
-  .carousel-arrow .ui-icon::after {
-    width: 44.37px;
-    background: url("../icons/release5/spotlight-arrow-hover.svg") right center no-repeat;
-    clip-path: inset(0 0 0 calc(100% - 15px));
-    opacity: 0;
-    transition: clip-path .24s ease, opacity .16s ease;
-  }
-  .carousel-arrow:is(:hover,:focus-visible) .ui-icon::before { opacity: 0; }
-  .carousel-arrow:is(:hover,:focus-visible) .ui-icon::after { clip-path: inset(0); opacity: 1; }
   .home-overview { position: relative; isolation: isolate; width: min(1000px,calc(100% - 64px)); margin: 0 auto 80px; }
   .home-overview::before { content: ""; position: absolute; z-index: -1; inset: 28px 0 auto; height: 120px; background: var(--rainbow); filter: blur(36px); opacity: .45; }
   .hero-calendar { isolation: isolate; border-radius: 12px 32px 24px 40px; background: #e4e5e9; padding: 14px 24px 18px; }
@@ -815,6 +787,35 @@ h3 { font-size: 16px; font-weight: 700; }
   .home-content { width: min(1000px,calc(100% - 64px)); margin-inline: auto; background: transparent; padding: 0; border-radius: 0; gap: 58px; overflow: visible; }
   .home-content .section-heading h2 { font-size: 28px; letter-spacing: -.5px; }
   .section-heading { margin-bottom: 26px; }
+  /* Keep the arrow tip fixed and reserve room for the longer state. */
+  .section-heading a:has(> .ui-icon--arrow-right) { padding-inline-start: 25px; }
+  .section-heading a > .ui-icon--arrow-right {
+    --arrow-short-width: 15.001px;
+    position: relative;
+    background: none;
+    mask: none;
+  }
+  .section-heading a > .ui-icon--arrow-right::before,
+  .section-heading a > .ui-icon--arrow-right::after {
+    content: "";
+    position: absolute;
+    inset: 0 calc((100% - var(--arrow-short-width)) / 2) 0 auto;
+    pointer-events: none;
+  }
+  .section-heading a > .ui-icon--arrow-right::before {
+    width: var(--arrow-short-width);
+    background: url("../icons/release5/section-arrow.svg") right center no-repeat;
+    transition: opacity .16s ease;
+  }
+  .section-heading a > .ui-icon--arrow-right::after {
+    width: 44.37px;
+    background: url("../icons/release5/section-arrow-hover.svg") right center no-repeat;
+    clip-path: inset(0 0 0 calc(100% - var(--arrow-short-width)));
+    opacity: 0;
+    transition: clip-path .24s ease, opacity .16s ease;
+  }
+  .section-heading a:is(:hover,:focus-visible) > .ui-icon--arrow-right::before { opacity: 0; }
+  .section-heading a:is(:hover,:focus-visible) > .ui-icon--arrow-right::after { clip-path: inset(0); opacity: 1; }
   .home-feature { display: grid; gap: 22px; margin-bottom: 26px; }
   .home-feature--nearby { grid-template-columns: 138px 1fr; }
   .home-feature__widgets { display: grid; gap: 14px; align-content: end; }
@@ -2486,7 +2487,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .home-popular__grid .feature-card { height: 100%; min-height: 275px; }
   .home-popular__grid .feature-card__cover { position: absolute; inset: 0; }
   /* Main 1049:20380: Popular 1049:20484 and Top rated 1049:20498. */
-  :is(.home-popular,.home-editorial) .section-heading .ui-icon--arrow-right { --icon: url("../icons/release5/arrow-right.svg"); }
   :is(.home-popular,.home-editorial) .event-card { border-radius: 24px 12px 24px 12px; }
   :is(.home-popular,.home-editorial) .event-card__image-wrap { aspect-ratio: 305 / 182; border-radius: 24px 12px 24px 12px; }
   :is(.home-popular,.home-editorial) .event-card__body { padding: 8px 12px; }
