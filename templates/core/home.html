@@ -14,37 +14,49 @@
                          tabindex="0"
                          aria-label="Листайте события">
                         {% for event in spotlight_events %}
-                            <article class="spotlight-card{% if forloop.first %} is-active{% elif forloop.counter == 2 %} is-next{% elif forloop.last and spotlight_events|length > 2 %} is-prev{% endif %}">
-                                <div class="spotlight-card__picture">
-                                    <a href="{{ event.get_absolute_url }}">
-                                        {% if event.display_cover_url %}
-                                            <img src="{{ event.display_cover_url }}"
-                                                 alt="{{ event.title }}"
-                                                 referrerpolicy="no-referrer"
-                                                 {% if not forloop.first %} loading="lazy"{% endif %}>
-                                        {% endif %}
-                                    </a>
-                                    <span class="event-card__age">{{ event.age_from }}+</span>
-                                    {% include "includes/favorite_button.html" %}
-                                </div>
+                            <article class="spotlight-card
+                                {% if forloop.first %}is-active
+                                {% elif forloop.counter == 2 %}is-next
+                                {% elif forloop.last and spotlight_events|length > 2 %}is-prev
+                                {% elif spotlight_events|length > 4 and forloop.counter == 3 %}is-next-outer
+                                {% elif spotlight_events|length > 4 and forloop.revcounter == 2 %}is-prev-outer
+                                {% endif %}">
+                                {% with cover_url=event.display_cover_url %}
+                                {% include "includes/spotlight_cover.html" %}
                                 <div class="spotlight-card__copy">
                                     <h2><a href="{{ event.get_absolute_url }}">{{ event.title }}</a></h2>
                                     <div class="spotlight-card__facts">
-                                        {% if event.next_session %}<div class="spotlight-date"><small>{{ event.next_session.starts_at|date:'F' }}</small><strong>{{ event.next_session.starts_at|date:'j' }}</strong></div>{% endif %}
+                                        {% with session=event.next_session %}
+                                            {% if session %}
+                                                <time class="spotlight-date" datetime="{{ session.starts_at|date:'c' }}">
+                                                    <small>{{ session.starts_at|date:'F' }}</small>
+                                                    <strong>{{ session.starts_at|date:'j' }}</strong>
+                                                </time>
+                                            {% endif %}
+                                        {% endwith %}
                                         <div class="spotlight-place">{% include "includes/place_meta.html" %}</div>
                                     </div>
                                     <p>{{ event.short_description }}</p>
-                                    <div class="detail-tags"><span>{{ event.display_price }}</span><a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a></div>
-                                    <a class="text-link" href="{{ event.get_absolute_url }}">Подробнее {% include "includes/icon.html" with name="arrow-right" %}</a>
+                                    <div class="detail-tags">
+                                        <span{% if not event.is_free %} class="spotlight-card__price--paid"{% endif %}>{{ event.display_price }}</span>
+                                        <a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a>
+                                    </div>
                                 </div>
-                                <button class="spotlight-card__preview" type="button" data-carousel-select="{{ forloop.counter0 }}" aria-label="Показать событие {{ event.title }}">
-                                    <span class="spotlight-card__preview-image">
-                                        {% if event.display_cover_url %}<img src="{{ event.display_cover_url }}" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}
-                                        <span class="event-card__age">{{ event.age_from }}+</span>
-                                    </span>
-                                    <strong>{{ event.title }}</strong>
-                                    <span class="spotlight-card__preview-meta">{{ event.venue.name }}</span>
-                                </button>
+                                <div class="spotlight-card__preview">
+                                    {% include "includes/spotlight_cover.html" with preview=True %}
+                                    <div class="spotlight-card__preview-body">
+                                        <strong>{{ event.title }}</strong>
+                                        <div class="spotlight-card__preview-facts">
+                                            <div>{% include "includes/place_meta.html" with use_venue_name=True %}</div>
+                                            {% include "includes/event_card_date.html" with show_date_range=True %}
+                                        </div>
+                                    </div>
+                                    <button class="spotlight-card__select"
+                                            type="button"
+                                            data-carousel-select="{{ forloop.counter0 }}"
+                                            aria-label="Показать событие {{ event.title }}"></button>
+                                </div>
+                                {% endwith %}
                             </article>
                         {% endfor %}
                     </div>

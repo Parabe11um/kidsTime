@@ -1,0 +1,13 @@
+<div class="{% if preview %}spotlight-card__preview-image{% else %}spotlight-card__picture{% endif %}">
+    {% if not preview %}<a href="{{ event.get_absolute_url }}" aria-label="Открыть {{ event.title }}">{% endif %}
+    {% if cover_url %}
+        <img src="{{ cover_url }}" alt="" referrerpolicy="no-referrer"
+             {% if preview or not forloop.first %}loading="lazy"{% endif %}>
+    {% endif %}
+    {% if not preview %}</a>{% endif %}
+    <div class="spotlight-card__badges">
+        <span class="event-card__age">{{ event.age_from }}+</span>
+        {% if not event.is_free %}<span class="spotlight-card__photo-price">{{ event.display_price }}</span>{% endif %}
+    </div>
+    {% include "includes/favorite_button.html" %}
+</div>

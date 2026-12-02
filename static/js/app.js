@@ -702,13 +702,18 @@ window.KidsTimeReady = (async () => {
       const before = new Map(cards.filter((card) => card.getClientRects().length).map((card) => [card, card.getBoundingClientRect()]));
       cards.forEach((card, index) => {
         card.getAnimations().forEach((animation) => animation.cancel());
-        const active = index === activeIndex;
-        const previous = cards.length > 2 && index === (activeIndex - 1 + cards.length) % cards.length;
-        const next = cards.length > 1 && index === (activeIndex + 1) % cards.length;
+        const offset = (index - activeIndex + cards.length) % cards.length;
+        const active = offset === 0;
+        const previous = cards.length > 2 && offset === cards.length - 1;
+        const next = offset === 1;
+        const previousOuter = cards.length > 4 && offset === cards.length - 2;
+        const nextOuter = cards.length > 4 && offset === 2;
         card.classList.toggle("is-active", active);
         card.classList.toggle("is-prev", previous);
         card.classList.toggle("is-next", next);
-        card.setAttribute("aria-hidden", String(!active && !previous && !next));
+        card.classList.toggle("is-prev-outer", previousOuter);
+        card.classList.toggle("is-next-outer", nextOuter);
+        card.setAttribute("aria-hidden", String(!active && !previous && !next && !previousOuter && !nextOuter));
       });
       if (animate && !reducedMotion.matches) {
         cards.filter((card) => card.getClientRects().length).forEach((card) => {
@@ -735,7 +740,7 @@ window.KidsTimeReady = (async () => {
     carousel.querySelector("[data-carousel-next]")?.addEventListener("click", () => move(1));
     carousel.querySelectorAll("[data-carousel-select]").forEach((button) => {
       button.addEventListener("click", () => {
-        const direction = button.closest(".spotlight-card").classList.contains("is-prev") ? -1 : 1;
+        const direction = button.closest(".spotlight-card").matches(".is-prev, .is-prev-outer") ? -1 : 1;
         activeIndex = Number(button.dataset.carouselSelect);
         render(true, direction);
         track.focus({ preventScroll: true });
