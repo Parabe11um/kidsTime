@@ -66,7 +66,10 @@
                 <section class="walk-random" aria-labelledby="walk-random-title">
                     <h2 id="walk-random-title">Не знаете, что выбрать?</h2>
                     <p>Постройте случайный маршрут по ближайшим точкам</p>
-                    <button class="secondary-button" type="button" data-walk-random aria-controls="walk-origin-dialog" aria-expanded="false">Случайный маршрут</button>
+                    <button class="secondary-button" type="button" data-walk-random aria-controls="walk-origin-dialog" aria-expanded="false">
+                        <span class="walk-random__label">Случайный маршрут</span>
+                        <span class="walk-random__build-label">Построить маршрут</span>
+                    </button>
                     <p class="walk-random__status" data-walk-random-status role="status" hidden></p>
                 </section>
                 <p class="walk-storage-note">Маршрут сохраняется в этом браузере.</p>
@@ -119,9 +122,15 @@
             <form data-save-walk-form>
                 <h2 id="route-dialog-title"><span class="wide-label">Название маршрута</span><span class="tablet-label">Сохранить маршрут?</span></h2>
                 <p>Маршрут будет сохранён в этом браузере. Вы сможете открыть его в любое время.</p>
-                <label><span class="sr-only">Название маршрута</span><input name="name" type="text" maxlength="80" required placeholder="Название маршрута" autocomplete="off"></label>
-                <div><button type="submit" class="primary-button">Сохранить</button><button type="button" class="secondary-button" data-panel-close>Отмена</button></div>
-                <p class="account-error" data-save-walk-error role="alert" hidden></p>
+                <div>
+                    <label class="sr-only" for="route-name">Название маршрута</label>
+                    <input id="route-name" name="name" type="text" maxlength="80" required placeholder="Название маршрута" autocomplete="off" aria-describedby="route-name-error">
+                    <p id="route-name-error" class="account-error" data-save-walk-error role="alert" hidden></p>
+                </div>
+                <div class="route-name-dialog__actions">
+                    <button type="submit" class="primary-button">Сохранить</button>
+                    <button type="button" class="secondary-button" data-panel-close>Отмена</button>
+                </div>
             </form>
         </dialog>
     </div>

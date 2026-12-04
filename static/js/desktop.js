@@ -247,6 +247,8 @@
     else if (wanted) notice("Сохранённый маршрут не найден в этом браузере.");
     const dialog = root.querySelector("[data-route-dialog]");
     const form = root.querySelector("[data-save-walk-form]");
+    const nameInput = form.elements.name;
+    const error = form.querySelector("[data-save-walk-error]");
     const saveButton = root.querySelector("[data-save-walk]");
     const deleteButton = root.querySelector("[data-delete-walk]");
     const update = () => {
@@ -256,21 +258,40 @@
       saveButton.disabled = !walk.isComplete();
       deleteButton.hidden = !route;
     };
+    const clearError = () => {
+      nameInput.removeAttribute("aria-invalid");
+      error.hidden = true;
+      error.textContent = "";
+    };
+    const showNameError = () => {
+      nameInput.setAttribute("aria-invalid", "true");
+      error.textContent = "Укажите название маршрута.";
+      error.hidden = false;
+      nameInput.focus();
+    };
+    nameInput.addEventListener("input", clearError);
+    nameInput.addEventListener("invalid", (event) => {
+      event.preventDefault();
+      showNameError();
+    });
     saveButton.addEventListener("click", () => {
-      form.elements.name.value = readRoutes().find((route) => route.id === activeRouteId)?.name || "";
-      root.querySelector("[data-save-walk-error]").hidden = true;
+      nameInput.value = readRoutes().find((route) => route.id === activeRouteId)?.name || "";
+      clearError();
       dialog.showModal();
-      form.elements.name.focus();
+      nameInput.focus();
     });
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const name = form.elements.name.value.trim();
+      const name = nameInput.value.trim();
+      if (!name) {
+        showNameError();
+        return;
+      }
       const ids = normalizeIds(walk.getEvents().map((item) => item.id));
       const routes = readRoutes();
       const index = routes.findIndex((route) => route.id === activeRouteId);
-      const error = root.querySelector("[data-save-walk-error]");
-      if (!name || !ids.length || !walk.isComplete() || (index < 0 && routes.length >= maximumRoutes)) {
-        error.textContent = !name ? "Укажите название маршрута." : !ids.length ? "Добавьте доступные места в маршрут." : !walk.isComplete() ? "Проверьте доступность точек и выберите начало маршрута." : `Можно сохранить до ${maximumRoutes} маршрутов. Удалите один из прежних.`;
+      if (!ids.length || !walk.isComplete() || (index < 0 && routes.length >= maximumRoutes)) {
+        error.textContent = !ids.length ? "Добавьте доступные места в маршрут." : !walk.isComplete() ? "Проверьте доступность точек и выберите начало маршрута." : `Можно сохранить до ${maximumRoutes} маршрутов. Удалите один из прежних.`;
         error.hidden = false;
         return;
       }
