@@ -86,16 +86,23 @@
             {% include "includes/category_tags.html" with categories=mobile_categories variant="mobile" %}
             {% include "includes/category_tags.html" with categories=categories variant="wide" %}
         </section>
-        <div class="home-collections"><div class="home-content">
+        <div class="home-collections"><div class="home-content" data-home-motion>
             <section class="event-section home-nearby" aria-labelledby="nearby-title">
-                <div class="section-heading">
-                    <div><h2 id="nearby-title">Рядом с вами</h2><p class="desktop-only">Интересные места и постоянные площадки поблизости</p></div>
+                <div class="section-heading" data-home-reveal>
+                    <div>
+                        <h2 id="nearby-title">
+                            <span class="home-heading__word">Рядом</span>
+                            <span class="home-heading__word">с</span>
+                            <span class="home-heading__word">вами</span>
+                        </h2>
+                        <p class="desktop-only">Интересные места и постоянные площадки поблизости</p>
+                    </div>
                     <div class="home-nearby__links">
                         <a href="{% url 'catalog:nearby' %}" aria-label="Все места рядом с вами">{% include "includes/icon.html" with name="arrow-right" %}</a>
                         <a class="home-nearby__location" href="{% url 'catalog:nearby' %}"><img src="{% static 'icons/release5/nearby-location.svg' %}" alt="" width="16" height="16"> Москва, центр</a>
                     </div>
                 </div>
-                <div class="home-feature home-feature--nearby">
+                <div class="home-feature home-feature--nearby" data-home-reveal>
                     <div class="home-feature__widgets">
                         {% include "includes/random_route_card.html" %}
                         {% include "includes/weather_card.html" %}
@@ -121,21 +128,37 @@
         <div class="event-row">{% for event in recommended_events %}{% include "includes/event_card.html" with compact=True %}{% empty %}<div class="empty-state">Рекомендации скоро появятся.</div>{% endfor %}</div>
     </section>
     <section class="event-section home-popular" aria-labelledby="popular-title">
-        <div class="section-heading"><div><h2 id="popular-title">Популярное</h2><p class="desktop-only">События, на которые стоит обратить внимание</p></div><a href="{% url 'catalog:popular' %}"
-   aria-label="Все популярные события">{% include "includes/icon.html" with name="arrow-right" %}</a></div>
+        <div class="section-heading" data-home-reveal>
+            <div>
+                <h2 id="popular-title"><span class="home-heading__word">Популярное</span></h2>
+                <p class="desktop-only">События, на которые стоит обратить внимание</p>
+            </div>
+            <a href="{% url 'catalog:popular' %}" aria-label="Все популярные события">{% include "includes/icon.html" with name="arrow-right" %}</a>
+        </div>
         <div class="home-popular__grid">
-            {% if popular_events %}<div class="home-feature home-feature--popular">{% include "includes/feature_card.html" with event=popular_events.0 %}</div>{% endif %}
+            {% if popular_events %}<div class="home-feature home-feature--popular" data-home-reveal>{% include "includes/feature_card.html" with event=popular_events.0 %}</div>{% endif %}
             <div class="event-row">
-                {% for event in popular_events %}{% include "includes/event_card.html" with compact=True %}{% empty %}<div class="empty-state">Подборка скоро появится.</div>{% endfor %}
+                {% for event in popular_events %}{% include "includes/event_card.html" with compact=True %}{% empty %}<div class="empty-state" data-home-reveal>Подборка скоро появится.</div>{% endfor %}
             </div>
             {% if popular_events.3 %}<div class="home-feature__secondary home-feature__secondary--tablet">{% include "includes/feature_card.html" with event=popular_events.3 %}</div>{% endif %}
-            {% if popular_events.6 %}<div class="home-feature__secondary home-feature__secondary--desktop">{% include "includes/feature_card.html" with event=popular_events.6 %}</div>{% endif %}
+            {% if popular_events.6 %}<div class="home-feature__secondary home-feature__secondary--desktop" data-home-reveal>{% include "includes/feature_card.html" with event=popular_events.6 %}</div>{% endif %}
         </div>
     </section>
     <section class="event-section home-editorial"
              aria-labelledby="editorial-title">
-        <div class="section-heading"><div><h2 id="editorial-title"><span class="wide-label">Выбор редакции</span><span class="tablet-label">Топ 10</span></h2><p>Идеи для вашего следующего выходного</p></div><a href="{% url 'catalog:event_list' %}?collection=recommended"
-   aria-label="Все идеи для прогулки">{% include "includes/icon.html" with name="arrow-right" %}</a></div>
+        <div class="section-heading" data-home-reveal>
+            <div>
+                <h2 id="editorial-title">
+                    <span class="wide-label">
+                        <span class="home-heading__word">Выбор</span>
+                        <span class="home-heading__word">редакции</span>
+                    </span>
+                    <span class="tablet-label">Топ 10</span>
+                </h2>
+                <p>Идеи для вашего следующего выходного</p>
+            </div>
+            <a href="{% url 'catalog:event_list' %}?collection=recommended" aria-label="Все идеи для прогулки">{% include "includes/icon.html" with name="arrow-right" %}</a>
+        </div>
         {% if recommended_events %}<div class="home-feature__editorial-tablet">{% include "includes/feature_card.html" with event=recommended_events.0 %}</div>{% endif %}
         <div class="editorial-grid">
             {% for event in recommended_events %}
@@ -164,3 +187,4 @@
     </section>
     </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/home-motion.js' %}" defer></script>{% endblock %}
