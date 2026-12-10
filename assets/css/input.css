@@ -2100,19 +2100,20 @@ body:has(dialog[open]) { overflow: hidden; }
   .walk-sidebar { position: sticky; top: 24px; }
   .walk-page.is-empty .walk-random__label { display: none; }
   .walk-page.is-empty .walk-random__build-label { display: inline; }
+  .walk-random > [data-walk-random] { position: relative; isolation: isolate; }
   .walk-page.is-empty [data-walk-random] {
-    position: relative; isolation: isolate; border-color: transparent;
+    border-color: transparent;
     background: linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(100deg,#73d3e7,#d4f1dc,#ff9485) border-box;
   }
-  .walk-page.is-empty [data-walk-random]::before,
-  .walk-page.is-empty [data-walk-random]::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; }
-  .walk-page.is-empty [data-walk-random]::before {
+  .walk-random > [data-walk-random]::before,
+  .walk-random > [data-walk-random]::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; }
+  .walk-random > [data-walk-random]::before {
     inset: -2px; z-index: -2; opacity: 0; filter: blur(5px);
     background: linear-gradient(45deg,#fb5b56,#fbd4a8,#e6e4a0,#b4ffb1,#9ceaf3,#bdc6ff,#efa1ff,#fb5b56);
     background-size: 400%; transition: opacity .3s ease-in-out;
   }
-  .walk-page.is-empty [data-walk-random]::after { inset: 0; z-index: -1; background: var(--paper); }
-  .walk-page.is-empty [data-walk-random]:enabled:is(:hover,:focus-visible)::before { opacity: 1; animation: random-route-glow 20s linear infinite; }
+  .walk-random > [data-walk-random]::after { inset: 0; z-index: -1; background: var(--paper); }
+  .walk-random > [data-walk-random]:enabled:is(:hover,:focus-visible)::before { opacity: 1; animation: random-route-glow 20s linear infinite; }
 }
 
 /* 404 desktop export: node 773:13869. Keep these changes local to this page. */
