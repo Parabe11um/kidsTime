@@ -51,6 +51,7 @@ class PublicPagesTests(TestCase):
         self.assertNotContains(response, "25°")
         self.assertContains(response, "Случайный маршрут")
         self.assertContains(response, "home-desktop-intro")
+        self.assertContains(response, "data-carousel-select=", count=3)
         self.assertNotContains(response, "По погоде")
         self.assertNotContains(response, 'class="route-preview"')
         self.assertContains(response, "event-card--compact")

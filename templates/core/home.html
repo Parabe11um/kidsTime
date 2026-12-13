@@ -9,17 +9,22 @@
         <div class="home-desktop-intro">
             {% if spotlight_events %}
                 <section class="spotlight" aria-label="Выбор редакции" data-carousel>
-                    <div class="spotlight__track"
-                         data-carousel-track
-                         tabindex="0"
-                         aria-label="Листайте события">
+                    {% if spotlight_events|length > 1 %}
+                        <div class="spotlight__controls">
+                            <button type="button" class="carousel-arrow" data-carousel-prev aria-label="Предыдущее событие">
+                                {% include "includes/icon.html" with name="arrow-left" %}
+                            </button>
+                            <button type="button" class="carousel-arrow" data-carousel-next aria-label="Следующее событие">
+                                {% include "includes/icon.html" with name="arrow-right" %}
+                            </button>
+                        </div>
+                    {% endif %}
+                    <div class="spotlight__track" data-carousel-track{% if spotlight_events|length > 1 %} tabindex="0" aria-label="Листайте события"{% endif %}>
                         {% for event in spotlight_events %}
                             <article class="spotlight-card
                                 {% if forloop.first %}is-active
                                 {% elif forloop.counter == 2 %}is-next
                                 {% elif forloop.last and spotlight_events|length > 2 %}is-prev
-                                {% elif spotlight_events|length > 4 and forloop.counter == 3 %}is-next-outer
-                                {% elif spotlight_events|length > 4 and forloop.revcounter == 2 %}is-prev-outer
                                 {% endif %}">
                                 {% with cover_url=event.display_cover_url %}
                                 {% include "includes/spotlight_cover.html" %}
@@ -60,13 +65,6 @@
                             </article>
                         {% endfor %}
                     </div>
-                    {% if spotlight_events|length > 1 %}<button type="button"
-        class="carousel-arrow carousel-arrow--previous"
-        data-carousel-prev
-        aria-label="Предыдущее событие">{% include "includes/icon.html" with name="arrow-left" %}</button><button type="button"
-        class="carousel-arrow carousel-arrow--next"
-        data-carousel-next
-        aria-label="Следующее событие">{% include "includes/icon.html" with name="arrow-right" %}</button><button class="carousel-pause" type="button" data-carousel-pause aria-pressed="false">Приостановить показ</button>{% endif %}
                 </section>
             {% endif %}
         </div>
@@ -104,7 +102,9 @@
                 </div>
                 <div class="home-feature home-feature--nearby" data-home-reveal>
                     <div class="home-feature__widgets">
-                        {% include "includes/random_route_card.html" %}
+                        <a class="random-route-sticker" href="{% url 'catalog:walk_builder' %}?random=1" aria-label="Случайный маршрут">
+                            <img src="{% static 'illustrations/random-route-sticker.png' %}" width="125" height="125" alt="" loading="lazy">
+                        </a>
                         {% include "includes/weather_card.html" %}
                     </div>
                     {% if nearby_events %}

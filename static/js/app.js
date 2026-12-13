@@ -683,19 +683,15 @@ window.KidsTimeReady = (async () => {
   document.querySelectorAll("[data-carousel]").forEach((carousel) => {
     const track = carousel.querySelector("[data-carousel-track]");
     const cards = [...track.querySelectorAll(".spotlight-card")];
-    const pauseButton = carousel.querySelector("[data-carousel-pause]");
+    if (cards.length < 2) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let activeIndex = 0;
-    let paused = reducedMotion.matches;
     let inView = false;
     let timer;
     const syncPlayback = () => {
       window.clearTimeout(timer);
-      if (pauseButton) {
-        pauseButton.setAttribute("aria-pressed", String(paused));
-        pauseButton.textContent = paused ? "Продолжить показ" : "Приостановить показ";
-      }
-      if (cards.length < 2 || paused || !inView || !desktopViewport.matches || document.hidden || carousel.matches(":hover") || carousel.contains(document.activeElement)) return;
+      if (reducedMotion.matches || !inView || !desktopViewport.matches || document.hidden ||
+          carousel.matches(":hover") || carousel.contains(document.activeElement)) return;
       timer = window.setTimeout(() => move(1), 7000);
     };
     const render = (animate = false, direction = 1) => {
@@ -706,19 +702,17 @@ window.KidsTimeReady = (async () => {
         const active = offset === 0;
         const previous = cards.length > 2 && offset === cards.length - 1;
         const next = offset === 1;
-        const previousOuter = cards.length > 4 && offset === cards.length - 2;
-        const nextOuter = cards.length > 4 && offset === 2;
         card.classList.toggle("is-active", active);
         card.classList.toggle("is-prev", previous);
         card.classList.toggle("is-next", next);
-        card.classList.toggle("is-prev-outer", previousOuter);
-        card.classList.toggle("is-next-outer", nextOuter);
-        card.setAttribute("aria-hidden", String(!active && !previous && !next && !previousOuter && !nextOuter));
+        card.setAttribute("aria-hidden", String(!active && !previous && !next));
       });
       if (animate && !reducedMotion.matches) {
+        // Bring the wrapping preview in from the edge on its new side.
+        const incomingCard = cards.length === 3 ? cards[(activeIndex + direction + cards.length) % cards.length] : null;
         cards.filter((card) => card.getClientRects().length).forEach((card) => {
           const target = card.getBoundingClientRect();
-          const from = before.get(card);
+          const from = card === incomingCard ? undefined : before.get(card);
           const x = from ? from.x - target.x : direction * 120;
           const y = from ? from.y - target.y : 0;
           const scaleX = from && target.width ? from.width / target.width : .94;
@@ -732,7 +726,6 @@ window.KidsTimeReady = (async () => {
       syncPlayback();
     };
     const move = (direction) => {
-      if (!cards.length) return;
       activeIndex = (activeIndex + direction + cards.length) % cards.length;
       render(true, direction);
     };
@@ -740,7 +733,7 @@ window.KidsTimeReady = (async () => {
     carousel.querySelector("[data-carousel-next]")?.addEventListener("click", () => move(1));
     carousel.querySelectorAll("[data-carousel-select]").forEach((button) => {
       button.addEventListener("click", () => {
-        const direction = button.closest(".spotlight-card").matches(".is-prev, .is-prev-outer") ? -1 : 1;
+        const direction = button.closest(".spotlight-card").classList.contains("is-prev") ? -1 : 1;
         activeIndex = Number(button.dataset.carouselSelect);
         render(true, direction);
         track.focus({ preventScroll: true });
@@ -751,14 +744,13 @@ window.KidsTimeReady = (async () => {
       event.preventDefault(); move(event.key === "ArrowRight" ? 1 : -1);
       track.focus({ preventScroll: true });
     });
-    pauseButton?.addEventListener("click", () => { paused = !paused; syncPlayback(); });
     carousel.addEventListener("pointerenter", syncPlayback);
     carousel.addEventListener("pointerleave", syncPlayback);
     carousel.addEventListener("focusin", syncPlayback);
     carousel.addEventListener("focusout", () => window.setTimeout(syncPlayback, 0));
     document.addEventListener("visibilitychange", syncPlayback);
     desktopViewport.addEventListener("change", syncPlayback);
-    reducedMotion.addEventListener("change", () => { paused = reducedMotion.matches; syncPlayback(); });
+    reducedMotion.addEventListener("change", syncPlayback);
     new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; syncPlayback(); }, { threshold: .3 }).observe(carousel);
     render();
   });

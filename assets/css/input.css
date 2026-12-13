@@ -73,6 +73,9 @@ h3 { font-size: 16px; font-weight: 700; }
 .ui-icon { vertical-align: middle; }
 .text-link .ui-icon { width: 16px; height: 16px; }
 .carousel-arrow,.filters-close,.walk-item__move,.map-search button,.map-sheet__close { display: inline-grid; place-items: center; padding: 0; }
+.spotlight__controls { position: absolute; z-index: 1; inset: 0 0 auto auto; display: flex; gap: 15px; }
+.carousel-arrow { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffffe6; }
+.spotlight-date,.spotlight-place { background: rgb(255 255 255 / 40%); }
 .bottom-nav { --point-size: 66px; --point-gap: 6px; --point-cutout: calc(var(--point-size) / 2 + var(--point-gap)); position: fixed; z-index: 60; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr 1fr 1.2fr 1fr 1fr; align-items: start; padding: 4px 24px calc(4px + env(safe-area-inset-bottom)); min-height: 56px; background: transparent; border-radius: 56px 56px 16px 16px; }
 .bottom-nav::before { content: none; }
 /* Cut the surface and its blur away from Point so the gap shows the page. */
@@ -578,11 +581,14 @@ h3 { font-size: 16px; font-weight: 700; }
     --spotlight-main-width: min(711px,53vw);
     --spotlight-side-width: min(300px,calc((100% - var(--spotlight-main-width) - 64px) / 2));
     position: relative;
-    margin: 95px 0 92px;
+    max-width: 1375px;
+    margin: 40px auto 92px;
+    padding-top: 55px;
   }
+  .spotlight__controls { right: auto; left: calc(50% + var(--spotlight-main-width) / 2 + 20px); }
   .spotlight__track {
     display: grid;
-    grid-template-columns: 290px var(--spotlight-side-width) var(--spotlight-main-width) var(--spotlight-side-width) 290px;
+    grid-template-columns: var(--spotlight-side-width) var(--spotlight-main-width) var(--spotlight-side-width);
     justify-content: center;
     align-items: center;
     gap: 16px;
@@ -591,16 +597,15 @@ h3 { font-size: 16px; font-weight: 700; }
     overflow-x: clip;
   }
   .spotlight-card { display: none; grid-row: 1; min-width: 0; }
-  .carousel-pause { display: block; margin: 16px auto 0; padding: 6px 12px; border: 0; border-radius: 24px; background: white; color: var(--muted); font-size: 11px; }
   .spotlight-card.is-active {
     display: grid;
-    grid-column: 3;
+    grid-column: 2;
     grid-template-columns: minmax(0,337fr) minmax(0,346fr);
     gap: 12px;
     padding: 4px 8px;
   }
-  .spotlight-card.is-prev { display: block; grid-column: 2; }
-  .spotlight-card.is-next { display: block; grid-column: 4; }
+  .spotlight-card.is-prev { display: block; grid-column: 1; }
+  .spotlight-card.is-next { display: block; grid-column: 3; }
   .spotlight-card.is-active .spotlight-card__preview,
   .spotlight-card:not(.is-active) > :is(.spotlight-card__picture,.spotlight-card__copy) { display: none; }
   .spotlight-card__preview {
@@ -723,7 +728,7 @@ h3 { font-size: 16px; font-weight: 700; }
     background: url("../icons/release5/spotlight-glow.svg") center no-repeat;
     pointer-events: none;
   }
-  .spotlight-date,.spotlight-place { border-radius: 16px; background: #ffffffe6; backdrop-filter: blur(2px); }
+  .spotlight-date,.spotlight-place { border-radius: 16px; backdrop-filter: blur(2px); }
   .spotlight-date {
     display: grid;
     flex: 0 0 83px;
@@ -762,20 +767,7 @@ h3 { font-size: 16px; font-weight: 700; }
   .spotlight-card__copy .detail-tags { gap: 8px; margin: 0; }
   .spotlight-card__copy .detail-tags > * { padding: 4px 16px; font-size: 12px; line-height: 16px; }
   .spotlight-card__price--paid { display: none; }
-  .carousel-arrow {
-    position: absolute;
-    z-index: 1;
-    top: -18px;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: 50%;
-    background: #ffffffe6;
-  }
-  .carousel-arrow--previous { left: max(16px,calc(50% - var(--spotlight-main-width) / 2 - 316px)); }
-  .carousel-arrow--next { right: max(16px,calc(50% - var(--spotlight-main-width) / 2 - 316px)); }
-  .home-overview { position: relative; isolation: isolate; width: min(1000px,calc(100% - 64px)); margin: 0 auto 80px; }
-  .home-overview::before { content: ""; position: absolute; z-index: -1; inset: 28px 0 auto; height: 120px; background: var(--rainbow); filter: blur(36px); opacity: .45; }
+  .home-overview { width: min(1000px,calc(100% - 64px)); margin: 0 auto 80px; }
   .hero-calendar { isolation: isolate; border-radius: 12px 32px 24px 40px; background: #e4e5e9; padding: 14px 24px 18px; }
   .hero-calendar::before { content: ""; position: absolute; z-index: -1; inset: 0 4px 4px 0; border-radius: 32px 56px 44px 56px; background: white; }
   .hero-calendar h2 { margin-bottom: 8px; font-size: 12px; }
@@ -950,14 +942,9 @@ h3 { font-size: 16px; font-weight: 700; }
   .map-toolbar { width: min(800px,calc(100% - 48px)); left: 50%; transform: translateX(-50%); top: 24px; }
   .map-sheet { bottom: 24px; }
 }
-@media (min-width: 1400px) {
-  .spotlight-card.is-prev-outer { display: block; grid-column: 1; }
-  .spotlight-card.is-next-outer { display: block; grid-column: 5; }
-  .spotlight-card:is(.is-prev-outer,.is-next-outer) .spotlight-card__preview-image { aspect-ratio: 282 / 182; }
-}
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .spotlight .carousel-arrow { opacity: 0; pointer-events: none; transition: opacity .2s; }
-  .spotlight:hover .carousel-arrow,.spotlight:has(:focus-visible) .carousel-arrow { opacity: 1; pointer-events: auto; }
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+  .spotlight__controls { opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .spotlight:is(:hover,:has(:focus-visible)) .spotlight__controls { opacity: 1; pointer-events: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1603,7 +1590,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .home-shell { max-width: none; }
   .home-desktop-intro { display: block; }
   .home-desktop-intro > .stories { display: none; }
-  .spotlight { position: relative; margin: 54px 24px 64px; }
+  .spotlight { position: relative; margin: 14px 24px 64px; padding-top: 40px; }
   .spotlight__track { display: block; min-height: 360px; overflow: hidden; }
   .spotlight-card { display: none; }
   .spotlight-card.is-active { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; }
@@ -1612,22 +1599,18 @@ body:has(dialog[open]) { overflow: hidden; }
   .spotlight-card__copy { min-width: 0; align-self: center; }
   .spotlight-card__copy h2 { margin: 0 0 18px; font-size: 24px; line-height: 32px; }
   .spotlight-card__facts { display: flex; gap: 8px; align-items: stretch; }
-  .spotlight-date { display: grid; gap: 4px; padding: 12px 14px; border-radius: 20px; background: #ffffffb3; }
+  .spotlight-date { display: grid; gap: 4px; padding: 12px 14px; border-radius: 20px; }
   .spotlight-date small { font-size: 12px; }
   .spotlight-date strong { font-size: 32px; line-height: 40px; }
-  .spotlight-place { min-width: 0; flex: 1; align-content: center; padding: 16px; border-radius: 20px; background: #ffffffb3; }
+  .spotlight-place { min-width: 0; flex: 1; align-content: center; padding: 16px; border-radius: 20px; }
   .spotlight-place .place-address,.spotlight-place .place-metro { font-size: 12px; line-height: 18px; }
   .spotlight-place .place-address { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
   .spotlight-place .place-address .ui-icon { display: none; }
   .spotlight-card__copy > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; margin-top: 16px; font-size: 14px; line-height: 20px; }
   .spotlight-card__copy .detail-tags { margin: 16px 0 0; }
   .spotlight-card__preview { display: none; }
-  .carousel-arrow { position: absolute; bottom: -44px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: white; }
-  .carousel-arrow--previous { left: 0; }
-  .carousel-arrow--next { right: 0; }
-  .carousel-pause { display: none; }
-  .home-overview { position: relative; isolation: isolate; width: calc(100% - 96px); margin: 0 auto 56px; }
-  .home-overview::before { content: ""; position: absolute; z-index: -1; inset: 30px 0 auto; height: 120px; background: var(--rainbow); filter: blur(36px); opacity: .3; }
+  .carousel-arrow { width: 36px; height: 36px; }
+  .home-overview { width: calc(100% - 96px); margin: 0 auto 56px; }
   .hero-calendar { padding: 14px 16px 12px; border-radius: 36px 48px 36px 48px; box-shadow: 0 5px 0 #e4e5e9; }
   .hero-calendar h2 { font-size: 12px; line-height: 14px; margin-bottom: 8px; }
   .date-strip { grid-auto-columns: calc((100% - 65px)/14); }
@@ -2477,10 +2460,10 @@ body:has(dialog[open]) { overflow: hidden; }
   .hero-categories--mobile { display: none; }
   .hero-categories--wide { display: flex; }
   .home-nearby__location img { flex: none; }
-  .home-nearby__empty,.random-route-card small { display: none; }
+  .home-nearby__empty { display: none; }
   .home-feature--nearby { grid-template-columns: 132px minmax(0,1fr); }
-  .random-route-card { min-height: 135px; padding: 68px 0 19px 21px; }
-  .random-route-card strong { font-size: 16px; }
+  .random-route-sticker { display: block; justify-self: center; border-radius: 16px; }
+  .random-route-sticker img { display: block; }
   .event-collection { padding-block: 30px 68px; }
   .event-collection__heading { margin-bottom: 32px; }
   .event-collection__heading h1 { font-size: 32px; line-height: 40px; font-weight: 600; }
@@ -2537,8 +2520,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .walk-storage-note { margin-top: 24px; }
 }
 @media (min-width: 1024px) {
-  /* Release 5: calendar 1049:20428, weather 1049:20472, white route widget 1049:21488. */
-  /* Transparent glow assets preserve the progressive blur of layers 1049:20473, 1049:21468 and 1049:21493. */
+  /* The weather glow preserves the progressive blur of the Figma layer. */
   .page-home .hero-calendar { padding: 10px 38px 10px 32px; border-radius: 32px 56px 32px 24px; box-shadow: none; }
   .page-home .hero-calendar::before { inset: 0 6px 0 0; border-radius: 24px 32px 56px 48px; }
   .page-home .hero-calendar h2 { font-size: 14px; font-weight: 700; line-height: 20px; margin-bottom: 8px; }
@@ -2549,7 +2531,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .page-home .date-pill.is-active { border-color: transparent; color: #806ad2; font-weight: 700; }
   .page-home .date-pill:is(:hover,:focus-visible) { border-color: #ff9380; }
   .home-feature--nearby { gap: 27px; }
-  .home-feature--nearby .home-feature__widgets { align-self: stretch; align-content: space-between; gap: 27px; }
+  .home-feature--nearby .home-feature__widgets { align-self: stretch; gap: 19px; }
   .home-feature--nearby .weather-card { height: 123px; min-height: 123px; border-radius: 16px 24px 32px 24px; background: transparent; box-shadow: none; }
   .home-feature--nearby .weather-card::before { inset: 0 auto auto 0; width: 132px; height: 124px; border: 0; border-radius: inherit; background: linear-gradient(139.072deg,#c3c8ff .804%,#8892f9 96.262%); }
   .home-feature--nearby .weather-card::after { content: ""; position: absolute; z-index: -2; left: -16px; top: -16px; width: 164px; height: 155px; background: url("../illustrations/widget-weather-glow.png") no-repeat; pointer-events: none; }
@@ -2560,7 +2542,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .home-feature--nearby .weather-card__rain { left: 11.307px; top: 15.103px; transform-origin: 0 0; transform: scale(1.094834,.579736); }
   .home-feature--nearby .weather-card__fold { left: 103px; top: 83px; }
   .home-feature--nearby .weather-card__temperature { left: 55px; top: 81px; right: auto; bottom: auto; width: 67px; height: 18px; font-size: 40px; font-weight: 300; line-height: 18px; letter-spacing: -.08px; text-align: center; }
-  .home-feature--nearby .random-route-card { order: 1; height: 135px; }
   .home-feature--nearby .feature-card { height: 285px; border-radius: 24px 32px 16px 56px; }
   .home-collections .event-card { background: white; padding: 4px; }
   .home-collections .event-card__body { padding-inline: 12px; }
