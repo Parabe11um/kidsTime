@@ -50,7 +50,7 @@ def home(request):
         "days": days,
         "categories": categories,
         "mobile_categories": mobile_home_categories(categories),
-        "spotlight_events": events[:5],
+        "spotlight_events": events[:3],
         "nearby_events": nearby_events(_base_events(), MOSCOW_CENTER)[:6],
         "recommended_events": [event for event in events if event.is_recommended][:6] or events[:6],
         "popular_events": [event for event in events if event.is_featured][:7],
