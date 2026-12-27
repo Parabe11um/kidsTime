@@ -37,12 +37,15 @@ def photo_info(directory, card):
         return None
     require(photo.get("author") and photo.get("license") and photo.get("license_url")
             and photo["source"].startswith("https://commons.wikimedia.org/"), "Проверьте права на фото")
-    digest = photo["sha256"]
+    return checked_photo_file(directory, photo["sha256"], card["id"])
+
+
+def checked_photo_file(directory, digest, label):
     require(re.fullmatch("[0-9a-f]{64}", digest), "Некорректная контрольная сумма")
     # The file name comes from the approved digest, never from a network URL or a supplied path.
     path = directory / digest
     with path.open("rb") as f:
-        require(hashlib.file_digest(f, "sha256").hexdigest() == digest, f"Другое фото № {card['id']}")
+        require(hashlib.file_digest(f, "sha256").hexdigest() == digest, f"Другое фото для {label}")
         with Image.open(f) as im:
             extension = {"JPEG": "jpg", "WEBP": "webp", "PNG": "png"}.get(im.format)
             require(extension and im.width * im.height <= 25_000_000, "Неподдерживаемое изображение")

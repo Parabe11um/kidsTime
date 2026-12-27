@@ -2691,11 +2691,26 @@ body:has(dialog[open]) { overflow: hidden; }
 .visit-schedule dt, .visit-row span { color: var(--muted); }
 .visit-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .visit-row strong { text-align: right; font-weight: 600; }
-.visit-schedule, .visit-notes, .visit-credit { overflow-wrap: anywhere; }
-.visit-notes, .visit-sources { margin-top: 20px; }
+.visit-schedule, .visit-notes { overflow-wrap: anywhere; }
+.visit-notes { margin-top: 20px; }
 .visit-notes > strong { display: block; margin-bottom: 5px; }
-.visit-sources summary { cursor: pointer; }
-.visit-sources > a { display: inline-block; margin: 8px 12px 8px 0; }
-.visit-credit, .visit-sources { font-size: 13px; color: var(--muted); }
-.detail-description .visit-credit { margin-top: 14px; }
-.visit-credit a, .visit-sources a { color: var(--ink); text-decoration: underline; }
+
+.site-footer .site-footer__copyright, .catalog-credits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.catalog-credits { font-size: 12px; line-height: 18px; color: var(--ink); }
+.catalog-credits a:hover, .photo-credits h2 a:hover { text-decoration: underline; }
+.map-shell > .catalog-credits { position: absolute; z-index: 1; bottom: calc(84px + env(safe-area-inset-bottom)); left: 12px; gap: 12px; padding: 2px 8px; border-radius: 8px; background: rgb(255 255 255 / .9); }
+.photo-credits { width: min(840px, 100% - 40px); margin: 0 auto; padding: 40px 0; overflow-wrap: anywhere; }
+.photo-credits h1 { margin: 18px 0 12px; font-size: clamp(26px, 4vw, 36px); font-weight: 700; }
+.photo-credits article { margin-top: 16px; padding: 20px; border-radius: 20px; background: white; scroll-margin-top: 120px; }
+.photo-credits article:target { outline: 2px solid var(--violet); }
+.photo-credits h2 { font-size: 18px; font-weight: 600; }
+.photo-credits p { margin-top: 8px; font-size: 14px; line-height: 1.6; }
+.photo-credits p a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 639px) {
+  .site-footer { display: block; padding: 24px 16px; }
+  .site-footer__columns, .site-footer__copyright > span:first-child { display: none; }
+  .site-footer .site-footer__copyright { justify-content: center; }
+}
+@media (min-width: 1024px) {
+  .map-shell > .catalog-credits { bottom: 36px; }
+}

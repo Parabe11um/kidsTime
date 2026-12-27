@@ -24,6 +24,9 @@
                 <a href="{% url 'core:profile' %}"{% if request.user.is_authenticated %} data-panel-open="settings-panel" aria-controls="settings-panel" aria-expanded="false"{% endif %}>Настройки</a>
             </nav>
         </div>
-        <p class="site-footer__copyright">© {% now "Y" %} КидсТайм. Все права защищены.</p>
+        <div class="site-footer__copyright">
+            <span>© {% now "Y" %} КидсТайм</span>
+            {% include "includes/catalog_credits.html" %}
+        </div>
     </div>
 </footer>
