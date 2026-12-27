@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load l10n static %}
 {% block title %}{{ event.title }} — КидсТайм{% endblock %}
-{% block body_class %}page-detail{% if event.next_session or event.available_until %} page-detail--scheduled{% endif %}{% endblock %}
+{% block body_class %}page-detail{% if event.is_ongoing or event.next_session or event.available_until %} page-detail--scheduled{% endif %}{% endblock %}
 {% block content %}
     {% include "includes/mobile_search_header.html" with search_id="detail-search" %}
     <article class="detail-shell">
@@ -67,12 +67,28 @@
                     </div>
                     {% include "includes/place_meta.html" %}
                 </header>
-                <div class="detail-tags"><span class="age-tag">{{ event.age_from }}+</span><a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a><span>{{ event.get_activity_format_display }}</span>{% if event.venue.accessible %}<span>Маломобильность</span>{% endif %}{% if event.venue.stroller_access %}<span>Можно с коляской</span>{% endif %}{% if event.venue.parking_notes %}<span>Парковка</span>{% endif %}</div>
+                <div class="detail-tags">{% if event.age_from != None %}<span class="age-tag">{{ event.age_from }}+</span>{% endif %}{% if event.is_ongoing %}<span>{{ event.visit_label }}</span>{% endif %}<a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a><span>{{ event.get_activity_format_display }}</span>{% if event.venue.accessible %}<span>Маломобильность</span>{% endif %}{% if event.venue.stroller_access %}<span>Можно с коляской</span>{% endif %}{% if event.venue.parking_notes %}<span>Парковка</span>{% endif %}</div>
                 <div class="detail-mobile-schedule">{% include "includes/event_schedule.html" %}</div>
                 <section class="detail-section detail-description"
                          aria-label="Описание события">
-                    {% if event.short_description %}<p class="detail-lead">{{ event.short_description }}</p>{% endif %}
+                    {% if event.short_description and not event.is_ongoing %}<p class="detail-lead">{{ event.short_description }}</p>{% endif %}
                     <div class="detail-description__text">{{ event.description|linebreaks }}</div>
+                    {% if event.is_ongoing %}
+                        {% if event.children_notes %}<div class="visit-notes"><strong>С детьми</strong>{{ event.children_notes|linebreaks }}</div>{% endif %}
+                        {% if event.ticket_notes %}<div class="visit-notes"><strong>Вход и льготы</strong>{{ event.ticket_notes|linebreaks }}</div>{% endif %}
+                        {% if event.visit_sources %}
+                            <details class="visit-sources">
+                                <summary>Источники данных · {{ event.last_verified_at|date:"d.m.Y" }}</summary>
+                                {% for title, url in event.visit_links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ title }}</a>{% endfor %}
+                                <p>Геоданные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL 1.0</p>
+                            </details>
+                        {% endif %}
+                        {% for image in event.prefetched_images %}
+                            {% if image.author %}
+                                <p class="visit-credit">Фото · <a href="{{ image.source_url }}" rel="noopener noreferrer" target="_blank">{{ image.author }}</a> · Wikimedia Commons · <a href="{{ image.license_url }}" rel="noopener noreferrer" target="_blank">{{ image.rights_note }}</a></p>
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
                     {% if event.organizer.phone %}<p><strong>Телефон:</strong> <a href="tel:{{ event.organizer.phone }}">{{ event.organizer.phone }}</a></p>{% endif %}
                     {% if event.duration_minutes %}<p><strong>Продолжительность:</strong> {{ event.duration_minutes }} мин.</p>{% endif %}
                     {% if event.venue.parking_notes %}<p><strong>Парковка:</strong> {{ event.venue.parking_notes }}</p>{% endif %}
@@ -103,7 +119,7 @@
     </div>
     </div>
     {% if event.source_url %}
-        <a class="trust-card" href="{{ event.source_url }}" target="_blank" rel="noopener"><span>Информация из первоисточника</span>{% if event.last_verified_at %}<span>от {{ event.last_verified_at|date:'d.m.Y' }}</span>{% endif %}</a>
+        <a class="trust-card" href="{{ event.source_url }}" target="_blank" rel="noopener"><span>{% if event.is_ongoing %}Место на OpenStreetMap{% else %}Информация из первоисточника{% endif %}</span>{% if event.last_verified_at %}<span>от {{ event.last_verified_at|date:'d.m.Y' }}</span>{% endif %}</a>
     {% endif %}
     </aside>
     </div>

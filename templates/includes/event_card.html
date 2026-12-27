@@ -12,7 +12,7 @@
         {% else %}
             <span class="event-card__image event-card__image--empty" aria-hidden="true"></span>
         {% endif %}
-        <span class="event-card__age">{{ event.age_from }}+</span>
+        {% if event.age_from != None %}<span class="event-card__age">{{ event.age_from }}+</span>{% endif %}
     </a>
     {% include "includes/favorite_button.html" %}
     <div class="event-card__body">
@@ -23,9 +23,9 @@
         </div>
         {% if not compact %}
             <div class="event-card__facts">
-                <span class="event-card__date"><span class="sr-only">Дата: </span>{% include "includes/icon.html" with name="calendar" %}{% if event.next_session %}{{ event.next_session.starts_at|date:'j E' }}{% elif event.available_until %}до {{ event.available_until|date:'j E' }}{% else %}Расписание уточняется{% endif %}</span>
-                <span><span class="sr-only">Возраст: </span>{% include "includes/icon.html" with name="child" %}{{ event.age_from }}+</span>
-                <span><span class="sr-only">Стоимость: </span>{% include "includes/icon.html" with name="wallet" %}{{ event.display_price }}</span>
+                <span class="event-card__date"><span class="sr-only">Дата: </span>{% include "includes/icon.html" with name="calendar" %}{% if event.is_ongoing %}{{ event.visit_label }}{% elif event.next_session %}{{ event.next_session.starts_at|date:'j E' }}{% elif event.available_until %}до {{ event.available_until|date:'j E' }}{% else %}Расписание уточняется{% endif %}</span>
+                {% if event.age_from != None %}<span><span class="sr-only">Возраст: </span>{% include "includes/icon.html" with name="child" %}{{ event.age_from }}+</span>{% endif %}
+                {% if event.display_price %}<span><span class="sr-only">Стоимость: </span>{% include "includes/icon.html" with name="wallet" %}{{ event.display_price }}</span>{% endif %}
             </div>
         {% endif %}
         {% if search_result and event.short_description %}<p class="event-card__summary">{{ event.short_description|truncatechars:220 }}</p>{% endif %}

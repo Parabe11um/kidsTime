@@ -1,10 +1,12 @@
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.contrib.gis.db import models
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
+from . import opening
 from .demo_media import resolve_demo_cover_url
 
 
@@ -185,6 +187,7 @@ class Event(models.Model):
     )
     organizer = models.ForeignKey(
         Organizer,
+        null=True, blank=True,
         verbose_name="Организатор",
         on_delete=models.PROTECT,
         related_name="events",
@@ -197,9 +200,14 @@ class Event(models.Model):
     )
     source_url = models.URLField("Страница первоисточника", blank=True)
     cover_url = models.URLField("Ссылка на обложку", blank=True)
-    age_from = models.PositiveSmallIntegerField("Возраст от", default=0)
-    age_to = models.PositiveSmallIntegerField("Возраст до", default=14)
-    price_from = models.DecimalField("Цена от", max_digits=10, decimal_places=2, default=0)
+    is_ongoing = models.BooleanField("Бессрочное мероприятие", default=False)
+    hours_note = models.TextField("Особенности режима работы", blank=True)
+    ticket_notes = models.TextField("Тарифы и льготы", blank=True)
+    children_notes = models.TextField("Правила для детей и условия отдельных программ", blank=True)
+    visit_sources = models.JSONField("Источники сведений о посещении", default=dict, blank=True)
+    age_from = models.PositiveSmallIntegerField("Возраст от", null=True, blank=True)
+    age_to = models.PositiveSmallIntegerField("Возраст до", null=True, blank=True)
+    price_from = models.DecimalField("Цена от", max_digits=10, decimal_places=2, null=True, blank=True)
     price_to = models.DecimalField("Цена до", max_digits=10, decimal_places=2, null=True, blank=True)
     is_free = models.BooleanField("Бесплатно", default=False)
     accepts_pushkin_card = models.BooleanField("Принимает Пушкинскую карту", null=True, blank=True, default=None)
@@ -242,6 +250,12 @@ class Event(models.Model):
                 condition=models.Q(price_from__gte=0),
                 name="event_price_from_nonnegative",
             ),
+            models.UniqueConstraint(fields=("venue",), condition=models.Q(is_ongoing=True),
+                                    name="one_ongoing_visit_per_venue"),
+            models.CheckConstraint(
+                condition=models.Q(is_ongoing=False) | models.Q(available_from=None, available_until=None),
+                name="ongoing_without_period",
+            ),
         ]
         verbose_name = "Мероприятие"
         verbose_name_plural = "Мероприятия"
@@ -255,9 +269,13 @@ class Event(models.Model):
             errors["available_until"] = "Укажите обе даты периода доступности."
         elif self.available_from and self.available_until and self.available_until < self.available_from:
             errors["available_until"] = "Конец периода не может быть раньше начала."
-        if self.age_to < self.age_from:
+        if self.is_ongoing and (self.available_from or self.available_until):
+            errors["available_until"] = "Для бессрочного посещения задайте дни недели вместо периода."
+        if not self.is_ongoing and not self.organizer_id:
+            errors["organizer"] = "Укажите организатора мероприятия."
+        if self.age_to is not None and (self.age_from is None or self.age_to < self.age_from):
             errors["age_to"] = "Возраст «до» не может быть меньше возраста «от»."
-        if self.price_to is not None and self.price_to < self.price_from:
+        if not self.is_free and self.price_to is not None and (self.price_from is None or self.price_to < self.price_from):
             errors["price_to"] = "Цена «до» не может быть меньше цены «от»."
         if self.is_free:
             self.price_from = Decimal("0")
@@ -269,7 +287,36 @@ class Event(models.Model):
         return reverse("catalog:event_detail", kwargs={"slug": self.slug})
 
     @property
+    def age_label(self):
+        if self.age_from is None:
+            return ""
+        if self.age_to is None:
+            return f"{self.age_from}+"
+        return f"{self.age_from}–{self.age_to} лет"
+
+    @property
+    def visit_links(self):
+        for title, urls in self.visit_sources.items():
+            for url in urls:
+                if urlsplit(url).scheme in {"http", "https"}:
+                    yield title, url
+
+    @property
+    def visit_timetable(self):
+        return opening.timetable(list(self.visiting_hours.all()), timezone.localdate())
+
+    @property
+    def visit_label(self):
+        return "По графику" if self.hours_note or self.visiting_hours.all() else "Режим уточняется"
+
+    @property
+    def visit_today(self):
+        return opening.label(list(self.visiting_hours.all()), timezone.localdate())
+
+    @property
     def next_session(self):
+        if self.is_ongoing:
+            return None
         if hasattr(self, "upcoming_sessions"):
             return self.upcoming_sessions[0] if self.upcoming_sessions else None
         return self.sessions.filter(starts_at__gte=timezone.now()).order_by("starts_at").first()
@@ -278,6 +325,8 @@ class Event(models.Model):
     def display_price(self):
         if self.is_free:
             return "Бесплатно"
+        if self.price_from is None:
+            return ""
         if self.price_to and self.price_to != self.price_from:
             return f"{self.price_from:g}–{self.price_to:g} ₽"
         return f"от {self.price_from:g} ₽"
@@ -293,6 +342,43 @@ class Event(models.Model):
         return image.image.url if image else resolve_demo_cover_url(self.cover_url)
 
 
+class VisitingHours(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="visiting_hours")
+    weekday = models.PositiveSmallIntegerField("День недели", choices=tuple(enumerate(opening.WEEKDAYS)),
+                                               null=True, blank=True)
+    on_date = models.DateField("Или конкретная дата", null=True, blank=True,
+                               help_text="На эту дату заменяет обычное расписание.")
+    hours = models.CharField("Часы приёма", max_length=160, blank=True,
+                             help_text="09:00–13:00, 14:00–18:00 или 00:00–24:00. Пусто — выходной.")
+    skip_last = models.BooleanField("Выходной в последний такой день месяца", default=False)
+
+    class Meta:
+        ordering = ("weekday", "on_date")
+        verbose_name = "День посещения"
+        verbose_name_plural = "Режим работы и исключения для бессрочных мероприятий"
+        constraints = [
+            models.UniqueConstraint(fields=["event", "weekday"], name="one_schedule_per_weekday"),
+            models.UniqueConstraint(fields=["event", "on_date"], name="one_schedule_per_date"),
+            models.CheckConstraint(
+                condition=(models.Q(weekday__range=(0, 6), weekday__isnull=False, on_date=None)
+                           | models.Q(weekday=None, on_date__isnull=False, skip_last=False)),
+                name="visit_weekday_or_date",
+            ),
+        ]
+
+    def clean(self):
+        if (self.weekday is None) == (self.on_date is None):
+            raise ValidationError("Выберите либо день недели, либо одну дату.")
+        if self.on_date and self.skip_last:
+            raise ValidationError("Правило последней недели требует дня недели.")
+        if self.event_id and not self.event.is_ongoing:
+            raise ValidationError("Режим работы доступен только для бессрочного мероприятия.")
+        opening.intervals(self.hours)
+
+    def __str__(self):
+        return str(self.on_date or self.get_weekday_display())
+
+
 class EventImage(models.Model):
     event = models.ForeignKey(
         Event,
@@ -302,7 +388,9 @@ class EventImage(models.Model):
     )
     image = models.ImageField("Изображение", upload_to="events/%Y/%m/")
     alt_text = models.CharField("Описание изображения", max_length=255, blank=True)
-    source_url = models.URLField("Источник изображения", blank=True)
+    source_url = models.URLField("Источник изображения", max_length=1024, blank=True)
+    author = models.CharField("Автор фотографии", max_length=255, blank=True)
+    license_url = models.URLField("Лицензия", max_length=512, blank=True)
     rights_note = models.CharField(
         "Права на использование",
         max_length=255,
@@ -345,6 +433,10 @@ class EventSession(models.Model):
         indexes = [models.Index(fields=("starts_at", "availability"), name="session_search_idx")]
         verbose_name = "Сеанс"
         verbose_name_plural = "Сеансы"
+
+    def clean(self):
+        if self.event_id and self.event.is_ongoing:
+            raise ValidationError("Для бессрочного посещения укажите режим работы вместо сеансов.")
 
     def __str__(self):
         return f"{self.event}: {timezone.localtime(self.starts_at):%d.%m.%Y %H:%M}"

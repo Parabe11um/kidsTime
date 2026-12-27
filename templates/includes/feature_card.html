@@ -11,12 +11,12 @@
         {% endif %}
         <div class="feature-card__info">
             <h3>{{ event.title }}</h3>
-            <p>{{ event.venue.address }}{% if next_session %} · {{ next_session.starts_at|date:'j E' }}{% elif event.available_until %} · до {{ event.available_until|date:'j E' }}{% endif %} · {{ event.display_price }}</p>
+            <p>{{ event.venue.address }}{% if next_session %} · {{ next_session.starts_at|date:'j E' }}{% elif event.available_until %} · до {{ event.available_until|date:'j E' }}{% elif event.is_ongoing %} · {{ event.visit_label }}{% endif %}{% if event.display_price %} · {{ event.display_price }}{% endif %}</p>
         </div>
     </a>
     <div class="feature-card__badges">
-        <span class="event-card__age">{{ event.age_from }}+</span>
-        {% if not event.is_free %}<span class="feature-card__price">{{ event.display_price }}</span>{% endif %}
+        {% if event.age_from != None %}<span class="event-card__age">{{ event.age_from }}+</span>{% endif %}
+        {% if event.display_price and not event.is_free %}<span class="feature-card__price">{{ event.display_price }}</span>{% endif %}
     </div>
     {% include "includes/favorite_button.html" %}
     <div class="feature-card__preview">
@@ -27,7 +27,9 @@
                     {% include "includes/place_meta.html" %}
                 </div>
                 <div class="feature-card__facts">
-                    {% if next_session or event.available_until %}
+                    {% if event.is_ongoing %}
+                        <span>{% include "includes/icon.html" with name="calendar" %}{{ event.visit_label }}</span>
+                    {% elif next_session or event.available_until %}
                         <span>
                             {% include "includes/icon.html" with name="calendar" %}
                             {% if next_session %}
@@ -39,7 +41,7 @@
                             {% endif %}
                         </span>
                     {% endif %}
-                    <span>{% include "includes/icon.html" with name="wallet" %}{{ event.display_price }}</span>
+                    {% if event.display_price %}<span>{% include "includes/icon.html" with name="wallet" %}{{ event.display_price }}</span>{% endif %}
                 </div>
             </div>
             {% if event.short_description %}<p class="feature-card__summary">{{ event.short_description }}</p>{% endif %}

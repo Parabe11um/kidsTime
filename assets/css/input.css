@@ -2683,3 +2683,19 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 1024px) {
   .map-point-tools { width: min(800px,calc(100% - 48px)); left: 50%; right: auto; transform: translateX(-50%); }
 }
+
+/* Permanent visits share the event page and its responsive schedule panel. */
+.visit-schedule dl { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+.visit-schedule dl > div { display: grid; grid-template-columns: 1fr; gap: 5px; }
+.visit-schedule dd { text-align: left; color: var(--ink); }
+.visit-schedule dt, .visit-row span { color: var(--muted); }
+.visit-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.visit-row strong { text-align: right; font-weight: 600; }
+.visit-schedule, .visit-notes, .visit-credit { overflow-wrap: anywhere; }
+.visit-notes, .visit-sources { margin-top: 20px; }
+.visit-notes > strong { display: block; margin-bottom: 5px; }
+.visit-sources summary { cursor: pointer; }
+.visit-sources > a { display: inline-block; margin: 8px 12px 8px 0; }
+.visit-credit, .visit-sources { font-size: 13px; color: var(--muted); }
+.detail-description .visit-credit { margin-top: 14px; }
+.visit-credit a, .visit-sources a { color: var(--ink); text-decoration: underline; }

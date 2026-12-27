@@ -13,6 +13,7 @@ from .models import (
     Organizer,
     Source,
     Venue,
+    VisitingHours,
 )
 from .services.imports import ImportPromotionError, promote_imported_event
 
@@ -113,8 +114,23 @@ class VenueAdmin(admin.ModelAdmin):
         return bool(obj.location)
 
 
+class VisitFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if self.instance.is_ongoing != (self.model is VisitingHours):
+            if any(f.cleaned_data and not f.cleaned_data.get("DELETE") for f in self.forms):
+                raise forms.ValidationError("Совместить режим посещения с отдельными сеансами нельзя.")
+
+
+class VisitingHoursInline(admin.TabularInline):
+    model = VisitingHours
+    formset = VisitFormSet
+    extra = 0
+
+
 class EventSessionInline(admin.TabularInline):
     model = EventSession
+    formset = VisitFormSet
     extra = 1
     fields = ("starts_at", "ends_at", "price", "availability", "booking_url")
 
@@ -128,6 +144,8 @@ class EventImageInline(admin.TabularInline):
         "is_cover",
         "sort_order",
         "source_url",
+        "author",
+        "license_url",
         "rights_note",
     )
 
@@ -138,21 +156,27 @@ class EventAdmin(admin.ModelAdmin):
         "title",
         "category",
         "venue",
+        "is_ongoing",
         "age_range",
         "display_price",
         "status",
         "last_verified_at",
     )
-    list_filter = ("status", "category", "activity_format", "is_free", "accepts_pushkin_card", "is_featured", "is_recommended")
+    list_filter = ("status", "is_ongoing", "category", "activity_format", "is_free", "accepts_pushkin_card", "is_featured", "is_recommended")
     search_fields = ("title", "short_description", "venue__name", "venue__address")
     prepopulated_fields = {"slug": ("title",)}
     autocomplete_fields = ("venue", "organizer", "source")
-    readonly_fields = ("created_at", "updated_at")
-    inlines = (EventImageInline, EventSessionInline)
+    readonly_fields = ("created_at", "updated_at", "visit_sources")
+    inlines = (VisitingHoursInline, EventImageInline, EventSessionInline)
     save_on_top = True
     fieldsets = (
         ("Основное", {"fields": ("title", "slug", "short_description", "description")}),
-        ("Место и тип", {"fields": ("category", "venue", "organizer", "activity_format")}),
+        ("Место и тип", {"fields": ("category", "venue", "organizer", "activity_format", "is_ongoing")}),
+        ("Посещение", {
+            "description": "Для бессрочной карточки заполните режим работы ниже. "
+                           "Если график неизвестен, оставьте его пустым. Не вводите цену или возраст без подтверждения.",
+            "fields": ("hours_note", "ticket_notes", "children_notes", "visit_sources"),
+        }),
         (
             "Возраст и стоимость",
             {
@@ -191,7 +215,7 @@ class EventAdmin(admin.ModelAdmin):
 
     @admin.display(description="Возраст")
     def age_range(self, obj):
-        return f"{obj.age_from}–{obj.age_to} лет"
+        return obj.age_label or "—"
 
 
 @admin.register(EventSession)
@@ -281,7 +305,12 @@ def promote_imports_to_drafts(modeladmin, request, queryset):
 
 @admin.register(ImportedEvent)
 class ImportedEventAdmin(admin.ModelAdmin):
-    list_display = ("title", "source", "status", "source_url", "event", "updated_at")
+    @admin.display(description="Причина проверки")
+    def review_reason(self, obj):
+        if isinstance(obj.normalized_payload, dict):
+            return obj.normalized_payload.get("visit_review_reason", "")
+
+    list_display = ("title", "source", "status", "review_reason", "source_url", "event", "updated_at")
     list_filter = ("status", "source", "updated_at")
     search_fields = ("title", "external_id", "source_url")
     autocomplete_fields = ("event",)
@@ -291,12 +320,13 @@ class ImportedEventAdmin(admin.ModelAdmin):
         "external_id",
         "fingerprint",
         "raw_payload",
+        "review_reason",
         "created_at",
         "updated_at",
     )
     actions = (mark_imports_for_review, promote_imports_to_drafts, skip_imports)
     fieldsets = (
-        ("Проверка", {"fields": ("status", "title", "source_url", "event")}),
+        ("Проверка", {"fields": ("status", "title", "source_url", "event", "review_reason")}),
         (
             "Нормализованные данные",
             {"fields": ("normalized_payload", "validation_errors")},

@@ -219,6 +219,11 @@ if (root) {
     find("[data-map-sheet-category]").textContent = event.category;
     find("[data-map-sheet-title]").textContent = event.title;
     find("[data-map-sheet-address]").textContent = event.address;
+    const hours = find("[data-map-sheet-hours]");
+    hours.hidden = !event.hours;
+    hours.textContent = event.hours ? "Вход сегодня · " + event.hours : "";
+    find("[data-map-sheet-age]").hidden = !event.age;
+    find("[data-map-sheet-price]").hidden = !event.price;
     find("[data-map-sheet-age]").textContent = event.age;
     find("[data-map-sheet-price]").textContent = event.price;
     find("[data-map-sheet-link]").href = event.url;

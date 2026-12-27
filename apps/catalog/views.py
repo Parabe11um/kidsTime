@@ -16,6 +16,7 @@ from django.views.decorators.http import require_safe
 
 from .categories import public_categories
 from .models import ActivityFormat, Event, EventImage, EventSession
+from .opening import matching_ids
 from .services.calendar import build_event_calendar
 
 WALK_POINT_LIMIT = 9
@@ -38,7 +39,7 @@ def _base_events():
         Event.objects.visible()
         .filter(venue__is_published=True)
         .select_related("category", "venue", "organizer", "source")
-        .prefetch_related(upcoming, images)
+        .prefetch_related(upcoming, images, "visiting_hours")
     )
 
 
@@ -78,9 +79,9 @@ def _apply_filters(queryset, params):
     age_groups = {"0-3": (0, 3), "4-7": (4, 7), "8-11": (8, 11), "12+": (12, 18)}
     if params.get("age_group") in age_groups:
         lower, upper = age_groups[params["age_group"]]
-        queryset = queryset.filter(age_from__lte=upper, age_to__gte=lower)
+        queryset = queryset.filter(Q(age_to__gte=lower) | Q(age_to=None), age_from__lte=upper)
     elif age and age.isascii() and age.isdigit() and len(age) <= 2:
-        queryset = queryset.filter(age_from__lte=int(age), age_to__gte=int(age))
+        queryset = queryset.filter(Q(age_to__gte=int(age)) | Q(age_to=None), age_from__lte=int(age))
 
     activity_format = params.get("format")
     if activity_format in ActivityFormat.values:
@@ -129,19 +130,22 @@ def _apply_filters(queryset, params):
         period_dates &= Q(available_from__lte=last_day)
 
     clock_filters = Q()
-    has_clock = False
+    minutes = {}
     for key, lookup in (("time_from", "gte"), ("time_until", "lte")):
         try:
             clock = datetime.strptime(params.get(key, ""), "%H:%M").time()
         except (ValueError, TypeError):
             continue
         clock_filters &= Q(**{f"sessions__starts_at__time__{lookup}": clock})
-        has_clock = True
-    if has_clock:
-        # Date and clock must match the same real session, never two different rows.
-        queryset = queryset.filter(session_dates & clock_filters & Q(sessions__starts_at__gte=timezone.now()))
-    elif first_day or last_day:
-        queryset = queryset.filter(session_dates | period_dates)
+        minutes[key] = clock.hour * 60 + clock.minute
+    if minutes or first_day or last_day:
+        # Sessions must satisfy both conditions on the same row. Visits use interval overlap.
+        scheduled = session_dates | period_dates
+        if minutes:
+            scheduled = session_dates & clock_filters & Q(sessions__starts_at__gte=timezone.now())
+        visits = matching_ids(queryset, first_day, last_day,
+                              minutes.get("time_from", 0), minutes.get("time_until", 1440))
+        queryset = queryset.filter((Q(is_ongoing=False) & scheduled) | Q(pk__in=visits))
 
     center, radius = _location_filter(params)
     if params.get("collection") == "nearby":
@@ -341,9 +345,10 @@ def walk_events_api(request):
                 "lng": point.x,
                 "url": event.get_absolute_url(),
                 "cover": event.display_cover_url,
-                "age": f"{event.age_from}+",
+                "age": f"{event.age_from}+" if event.age_from is not None else "",
                 "price": event.display_price,
                 "date": (
+                    event.visit_label if event.is_ongoing else
                     date_format(timezone.localtime(event.next_session.starts_at), "j E")
                     if event.next_session else
                     f"до {date_format(event.available_until, 'j E')}" if event.available_until else "Уточняется"
@@ -369,7 +374,8 @@ def map_events_api(request):
                 "id": event.pk,
                 "title": event.title,
                 "category": event.category.name,
-                "age": f"{event.age_from}–{event.age_to} лет",
+                "age": event.age_label,
+                "hours": event.visit_today if event.is_ongoing else "",
                 "price": event.display_price,
                 "address": event.venue.address,
                 "lat": point.y,

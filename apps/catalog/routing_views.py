@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
-from django.db.models import Exists, OuterRef, Subquery
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.limits import rate_limited
 from .models import Event, EventSession, Venue
+from .opening import matching_ids
 from .services.routing import RoutingUnavailable, geocode, route_legs, valid_coordinate
 from .views import WALK_POINT_LIMIT
 
@@ -61,9 +62,15 @@ def walk_random(request):
 
     center = Point(origin["lng"], origin["lat"], srid=4326)
     sessions = EventSession.objects.filter(event_id=OuterRef("pk"))
+    now = timezone.localtime()
+    today = now.date()
+    visits = matching_ids(
+        Event.objects.visible().filter(venue__is_published=True, venue__location__distance_lte=(center, D(km=10))),
+        today, today, now.hour * 60 + now.minute,
+    )
     events_at_venue = (
         Event.objects.visible()
-        .filter(venue_id=OuterRef("pk"))
+        .filter(Q(is_ongoing=False) | Q(pk__in=visits), venue_id=OuterRef("pk"))
         .filter(~Exists(sessions) | Exists(sessions.filter(starts_at__gte=timezone.now())))
         .order_by("-is_featured", "title", "pk")
     )

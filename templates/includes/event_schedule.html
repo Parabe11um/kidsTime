@@ -1,3 +1,20 @@
+{% if event.is_ongoing %}
+<section class="detail-schedule visit-schedule" aria-label="Режим работы">
+    <dl>
+        <div><dt>Вход сегодня</dt><dd>{{ event.visit_today }}</dd></div>
+        {% if event.display_price %}<div><dt>Вход</dt><dd>{{ event.display_price }}</dd></div>{% endif %}
+    </dl>
+    {% with rows=event.visit_timetable %}
+        <details class="session-details" open>
+            <summary>Режим работы</summary>
+            {% for day, hours in rows %}
+                <div class="visit-row"><span>{{ day }}</span><strong>{{ hours }}</strong></div>
+            {% empty %}{% if not event.hours_note %}<p>Уточните часы посещения у площадки.</p>{% endif %}{% endfor %}
+            {% if event.hours_note %}<p class="schedule-note">{{ event.hours_note }}</p>{% endif %}
+        </details>
+    {% endwith %}
+</section>
+{% else %}
 <section class="detail-schedule" aria-label="{% if event.next_session or event.available_from and event.available_until %}Расписание и стоимость{% else %}Стоимость{% endif %}">
     <dl>
         {% if event.next_session or event.available_from and event.available_until %}
@@ -12,7 +29,7 @@
             </dd>
         </div>
         {% endif %}
-        <div><dt>Стоимость</dt><dd>{{ event.display_price }}</dd></div>
+        {% if event.display_price %}<div><dt>Стоимость</dt><dd>{{ event.display_price }}</dd></div>{% endif %}
     </dl>
     {% if event.upcoming_sessions|length > 1 %}
         <details class="session-details">
@@ -24,3 +41,4 @@
     {% elif event.next_session %}<p class="schedule-note">{{ event.next_session.get_availability_display }}</p>
     {% elif event.available_from and event.available_until %}<p class="schedule-note">Дни и часы посещения уточняйте у организатора.</p>{% endif %}
 </section>
+{% endif %}
