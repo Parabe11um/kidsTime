@@ -28,8 +28,8 @@ function fields(value) {
 
 const validId = id => typeof id === "string" && /^[\w-]{1,80}$/.test(id);
 
-// Only explicitly saved, user-entered points belong here. Catalog/Yandex data and
-// the device's current location are never copied into this store automatically.
+// The validation and editing layer uses an in-memory adapter in the app. No
+// catalog or geolocation data is copied into the personal store automatically.
 export function createMapPointStore(storage, idFactory = () => `point-${crypto.randomUUID()}`) {
   function list() {
     let raw;
@@ -145,4 +145,127 @@ export function normalizeSavedWalks(values) {
     routes.push(route); unique.add(route.id);
   }
   return routes;
+}
+
+// The original unscoped store has no known owner. Only public route selections
+// can be carried over. Never claim someone's old device-local points on login.
+export function initialWalkData(storage, owner, saved = false) {
+  const legacy = saved ? "kidstime:saved-walks" : "kidstime:walk";
+  const key = legacy + ":" + (owner || "guest");
+  const normalize = saved ? normalizeSavedWalks : normalizeWalkRefs;
+  const raw = storage.getItem(key);
+  if (raw !== null) return normalize(JSON.parse(raw));
+  const guest = owner && storage.getItem(legacy + ":guest");
+  const old = normalize(JSON.parse(guest || storage.getItem(legacy) || "[]"));
+  const catalog = saved
+    ? old.filter(route => !route.origin_id && !route.ids.some(personalPointId))
+    : old.filter(id => !personalPointId(id));
+  if (catalog.length) {
+    try { storage.setItem(key, JSON.stringify(catalog)); } catch (_) { /* Keep public selections readable. */ }
+  }
+  return catalog;
+}
+
+// Store only ciphertext on this device. The server checks the current session
+// before unlocking the data or accepting another local edit.
+export function accountPointStore(storage, owner, unlock) {
+  if (!owner) throw new MapPointError("login_required");
+  const key = "kidstime:map-points:v2:" + owner;
+  const decode = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+  const encode = bytes => {
+    let result = "";
+    for (const byte of bytes) result += String.fromCharCode(byte);
+    return btoa(result);
+  };
+  let snapshot = null;
+  let points = [];
+  const list = () => {
+    if (snapshot !== storage.getItem(key)) throw new MapPointError("storage");
+    return points.map(item => ({ ...item }));
+  };
+  async function access(edit) {
+    const raw = storage.getItem(key);
+    if (!raw && !edit) { snapshot = raw; points = []; return; }
+    const token = await unlock();
+    if (token.owner !== owner) throw new MapPointError("login_required");
+    const secret = await crypto.subtle.importKey("raw", decode(token.key), "AES-GCM", false, ["encrypt", "decrypt"]);
+    let plain = "[]";
+    if (raw) {
+      const [iv, encrypted] = raw.split(".");
+      const bytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(iv) }, secret, decode(encrypted));
+      plain = new TextDecoder().decode(bytes);
+    }
+    const store = createMapPointStore({ getItem: () => plain, setItem: (_, value) => { plain = value; } });
+    const result = edit?.(store);
+    let next = raw;
+    if (edit) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, secret, new TextEncoder().encode(plain));
+      next = encode(iv) + "." + encode(new Uint8Array(encrypted));
+    }
+    if (storage.getItem(key) !== raw) throw new MapPointError("storage");
+    if (edit) storage.setItem(key, next);
+    points = store.list();
+    snapshot = next;
+    return result;
+  }
+  return {
+    key, list, refresh: () => access(),
+    save: (value, id) => access(store => store.save(value, id)),
+    remove: id => access(store => store.remove(id)),
+  };
+}
+
+// Both the full map and the route picker use the same public catalog. Loading
+// the list does not depend on the Yandex script or on the user's location.
+export function createCatalogLayer(endpoint, select, retry, choose, report) {
+  let records = null, loading = false, map, markers = [];
+  function render() {
+    if (!map || !records) return;
+    markers.forEach(marker => map.removeChild(marker));
+    markers = records.map(place => {
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = "map-marker";
+      pin.setAttribute("aria-label", place.title);
+      pin.title = place.title;
+      pin.append(document.createElement("span"));
+      pin.addEventListener("click", event => {
+        event.stopPropagation();
+        select.value = String(place.id);
+        choose(place, false);
+      });
+      const marker = new window.ymaps3.YMapMarker({ coordinates: [place.lng, place.lat] }, pin);
+      map.addChild(marker);
+      return marker;
+    });
+  }
+  async function load() {
+    if (loading || records) return;
+    loading = true;
+    retry.disabled = true;
+    try {
+      const response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error("catalog unavailable");
+      const data = await response.json();
+      records = data.results.filter(validCoordinates);
+      const label = records.length ? `Места на карте · ${records.length}` : "Нет подходящих мест";
+      select.replaceChildren(new Option(label, ""), ...records.map(place => new Option(place.title, String(place.id))));
+      select.disabled = !records.length;
+      select.hidden = false;
+      report(records.length);
+      render();
+    } catch (_) {
+      records = null;
+      select.replaceChildren(new Option("Не удалось загрузить места", ""));
+      select.disabled = true;
+      report(null);
+    } finally { loading = false; retry.disabled = false; }
+  }
+  select.addEventListener("change", () => {
+    const place = records?.find(item => String(item.id) === select.value);
+    if (place) choose(place, true);
+  });
+  retry.addEventListener("click", load);
+  return { load, attach: instance => { map = instance; render(); } };
 }

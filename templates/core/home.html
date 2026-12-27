@@ -6,69 +6,16 @@
     <div class="home-shell">
         <h1 class="sr-only">Куда пойти с детьми в Москве</h1>
         {% include "includes/mobile_search_header.html" with search_id="home-search" %}
-        <div class="home-desktop-intro">
-            {% if spotlight_events %}
-                <section class="spotlight" aria-label="Выбор редакции" data-carousel>
-                    {% if spotlight_events|length > 1 %}
-                        <div class="spotlight__controls">
-                            <button type="button" class="carousel-arrow" data-carousel-prev aria-label="Предыдущее событие">
-                                {% include "includes/icon.html" with name="arrow-left" %}
-                            </button>
-                            <button type="button" class="carousel-arrow" data-carousel-next aria-label="Следующее событие">
-                                {% include "includes/icon.html" with name="arrow-right" %}
-                            </button>
-                        </div>
-                    {% endif %}
-                    <div class="spotlight__track" data-carousel-track{% if spotlight_events|length > 1 %} tabindex="0" aria-label="Листайте события"{% endif %}>
-                        {% for event in spotlight_events %}
-                            <article class="spotlight-card
-                                {% if forloop.first %}is-active
-                                {% elif forloop.counter == 2 %}is-next
-                                {% elif forloop.last and spotlight_events|length > 2 %}is-prev
-                                {% endif %}">
-                                {% with cover_url=event.display_cover_url %}
-                                {% include "includes/spotlight_cover.html" %}
-                                <div class="spotlight-card__copy">
-                                    <h2><a href="{{ event.get_absolute_url }}">{{ event.title }}</a></h2>
-                                    <div class="spotlight-card__facts">
-                                        {% with session=event.next_session %}
-                                            {% if session %}
-                                                <time class="spotlight-date" datetime="{{ session.starts_at|date:'c' }}">
-                                                    <small>{{ session.starts_at|date:'F' }}</small>
-                                                    <strong>{{ session.starts_at|date:'j' }}</strong>
-                                                </time>
-                                            {% endif %}
-                                        {% endwith %}
-                                        <div class="spotlight-place">{% include "includes/place_meta.html" %}</div>
-                                    </div>
-                                    <p>{{ event.short_description }}</p>
-                                    <div class="detail-tags">
-                                        {% if event.display_price %}<span{% if not event.is_free %} class="spotlight-card__price--paid"{% endif %}>{{ event.display_price }}</span>{% endif %}
-                                        <a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a>
-                                    </div>
-                                </div>
-                                <div class="spotlight-card__preview">
-                                    {% include "includes/spotlight_cover.html" with preview=True %}
-                                    <div class="spotlight-card__preview-body">
-                                        <strong>{{ event.title }}</strong>
-                                        <div class="spotlight-card__preview-facts">
-                                            <div>{% include "includes/place_meta.html" with use_venue_name=True %}</div>
-                                            {% include "includes/event_card_date.html" with show_date_range=True %}
-                                        </div>
-                                    </div>
-                                    <button class="spotlight-card__select"
-                                            type="button"
-                                            data-carousel-select="{{ forloop.counter0 }}"
-                                            aria-label="Показать событие {{ event.title }}"></button>
-                                </div>
-                                {% endwith %}
-                            </article>
-                        {% endfor %}
-                    </div>
-                </section>
-            {% endif %}
-        </div>
         <section class="home-overview" aria-label="Подбор событий">
+            <div class="home-dashboard">
+                <a class="home-create-route" href="{% url 'catalog:walk_builder' %}">
+                    <img src="{% static 'illustrations/random-route-sticker.png' %}" width="112" height="112" alt="">
+                    <span><strong>Создать маршрут</strong><small>Выберите места на карте</small></span>
+                    {% include "includes/icon.html" with name="arrow-right" %}
+                </a>
+                {% include "includes/random_route_card.html" %}
+                {% include "includes/weather_card.html" %}
+            </div>
             <section class="hero-calendar" aria-labelledby="date-title">
                 <h2 id="date-title">{{ days.0.month }}</h2>
                 <div class="date-strip" aria-label="Ближайшие даты">
@@ -77,10 +24,6 @@
    aria-label="{{ day.day }} {{ day.month }}"{% if day.is_today %} aria-current="date"{% endif %}><span>{{ day.weekday }}</span><strong>{{ day.day }}</strong></a>{% endfor %}
                 </div>
             </section>
-            <div class="home-dashboard">
-                {% include "includes/weather_card.html" %}
-                {% include "includes/random_route_card.html" %}
-            </div>
             {% include "includes/category_tags.html" with categories=mobile_categories variant="mobile" %}
             {% include "includes/category_tags.html" with categories=categories variant="wide" %}
         </section>
@@ -101,12 +44,6 @@
                     </div>
                 </div>
                 <div class="home-feature home-feature--nearby" data-home-reveal>
-                    <div class="home-feature__widgets">
-                        <a class="random-route-sticker" href="{% url 'catalog:walk_builder' %}?random=1" aria-label="Случайный маршрут">
-                            <img src="{% static 'illustrations/random-route-sticker.png' %}" width="125" height="125" alt="" loading="lazy">
-                        </a>
-                        {% include "includes/weather_card.html" %}
-                    </div>
                     {% if nearby_events %}
                         {% include "includes/feature_card.html" with event=nearby_events.0 %}
                     {% else %}
@@ -187,6 +124,68 @@
         </div>
         <noscript><a href="{% url 'catalog:event_list' %}?collection=new">Новые события</a> · <a href="{% url 'catalog:event_list' %}?free=1">Бесплатные события</a></noscript>
     </section>
+        <div class="home-spotlight">
+            {% if spotlight_events %}
+                <section class="spotlight" aria-label="Выбор редакции" data-carousel>
+                    {% if spotlight_events|length > 1 %}
+                        <div class="spotlight__controls">
+                            <button type="button" class="carousel-arrow" data-carousel-prev aria-label="Предыдущее событие">
+                                {% include "includes/icon.html" with name="arrow-left" %}
+                            </button>
+                            <button type="button" class="carousel-arrow" data-carousel-next aria-label="Следующее событие">
+                                {% include "includes/icon.html" with name="arrow-right" %}
+                            </button>
+                        </div>
+                    {% endif %}
+                    <div class="spotlight__track" data-carousel-track{% if spotlight_events|length > 1 %} tabindex="0" aria-label="Листайте события"{% endif %}>
+                        {% for event in spotlight_events %}
+                            <article class="spotlight-card
+                                {% if forloop.first %}is-active
+                                {% elif forloop.counter == 2 %}is-next
+                                {% elif forloop.last and spotlight_events|length > 2 %}is-prev
+                                {% endif %}">
+                                {% with cover_url=event.display_cover_url %}
+                                {% include "includes/spotlight_cover.html" %}
+                                <div class="spotlight-card__copy">
+                                    <h2><a href="{{ event.get_absolute_url }}">{{ event.title }}</a></h2>
+                                    <div class="spotlight-card__facts">
+                                        {% with session=event.next_session %}
+                                            {% if session %}
+                                                <time class="spotlight-date" datetime="{{ session.starts_at|date:'c' }}">
+                                                    <small>{{ session.starts_at|date:'F' }}</small>
+                                                    <strong>{{ session.starts_at|date:'j' }}</strong>
+                                                </time>
+                                            {% endif %}
+                                        {% endwith %}
+                                        <div class="spotlight-place">{% include "includes/place_meta.html" %}</div>
+                                    </div>
+                                    <p>{{ event.short_description }}</p>
+                                    <div class="detail-tags">
+                                        {% if event.display_price %}<span{% if not event.is_free %} class="spotlight-card__price--paid"{% endif %}>{{ event.display_price }}</span>{% endif %}
+                                        <a href="{% url 'catalog:event_list' %}?category={{ event.category.slug }}">{{ event.category.name }}</a>
+                                    </div>
+                                </div>
+                                <div class="spotlight-card__preview">
+                                    {% include "includes/spotlight_cover.html" with preview=True %}
+                                    <div class="spotlight-card__preview-body">
+                                        <strong>{{ event.title }}</strong>
+                                        <div class="spotlight-card__preview-facts">
+                                            <div>{% include "includes/place_meta.html" with use_venue_name=True %}</div>
+                                            {% include "includes/event_card_date.html" with show_date_range=True %}
+                                        </div>
+                                    </div>
+                                    <button class="spotlight-card__select"
+                                            type="button"
+                                            data-carousel-select="{{ forloop.counter0 }}"
+                                            aria-label="Показать событие {{ event.title }}"></button>
+                                </div>
+                                {% endwith %}
+                            </article>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+        </div>
     </div>
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/home-motion.js' %}" defer></script>{% endblock %}

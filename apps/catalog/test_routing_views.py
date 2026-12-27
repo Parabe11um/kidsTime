@@ -2,12 +2,14 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Category, Event, EventSession, Organizer, PublicationStatus, Source, Venue
+from .models import Category, Event, EventSession, Organizer, PublicationStatus, Source, Venue, VisitingHours
+from .services.random_walk import nearby_triple
 from .services.routing import RoutingUnavailable
 
 
@@ -45,18 +47,18 @@ class WalkRoutingTests(TestCase):
         self.assertNotContains(response, "private-routing-key")
         self.assertNotContains(response, "private-geocoder-key")
 
-    def test_random_walk_selects_up_to_three_distinct_nearby_public_venues(self):
-        first, second = self.events
+    def test_random_walk_selects_exactly_three_distinct_nearby_public_venues(self):
+        first = self.events[0]
         first.is_featured = True
         first.save(update_fields=["is_featured"])
         events = []
         for index, (lng, published, past) in enumerate((
-            (37.63, True, False), (37.64, True, False), (37.65, False, False),
-            (37.66, True, True), (38.6, True, False),
+            (37.601, True, False), (37.609, True, False), (37.615, False, False),
+            (37.612, True, True), (38.6, True, False),
         )):
             venue = Venue.objects.create(
                 name=f"Площадка {index}", slug=f"random-place-{index}", address="Москва",
-                location=Point(lng, 55.72, srid=4326), is_published=published,
+                location=Point(lng, 55.705, srid=4326), is_published=published,
             )
             event = Event.objects.create(
                 title=f"Мероприятие {index}", slug=f"random-event-{index}", venue=venue,
@@ -79,8 +81,60 @@ class WalkRoutingTests(TestCase):
         self.assertIn("no-store", response["Cache-Control"])
         ids = response.json()["ids"]
         self.assertEqual(len(ids), 3)
-        self.assertTrue(set(ids) <= {first.pk, second.pk, events[0].pk, events[1].pk})
+        self.assertEqual(set(ids), {first.pk, events[0].pk, events[1].pk})
         self.assertEqual(Event.objects.filter(pk__in=ids).values("venue_id").distinct().count(), 3)
+
+    def test_personal_points_require_current_account_and_csrf(self):
+        url = reverse("catalog:personal_points_key")
+        self.assertEqual(self.client.post(url).status_code, 401)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        first = get_user_model().objects.create_user("alice")
+        second = get_user_model().objects.create_user("bob")
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(first)
+        self.assertEqual(csrf.post(url).status_code, 403)
+        self.client.force_login(first)
+        result = self.client.post(url)
+        self.assertIn("no-store", result["Cache-Control"])
+        self.assertEqual(result.json()["owner"], str(first.pk))
+        self.client.logout()
+        self.assertEqual(self.client.post(url).status_code, 401)
+        self.client.force_login(second)
+        self.assertNotEqual(self.client.post(url).json()["key"], result.json()["key"])
+        self.client.force_login(first)
+        self.assertEqual(self.client.post(url).json(), result.json())
+
+    def test_no_partial_coincident_or_stretched_triples(self):
+        a, b, c = (1, (37.6, 55.70)), (2, (37.6, 55.71)), (3, (37.6, 55.72))
+        self.assertEqual(nearby_triple([a, b]), [])
+        self.assertEqual(nearby_triple([a, b, c]), [])  # The two endpoints are over 2 km apart.
+        self.assertEqual(nearby_triple([a, b, (4, a[1])]), [])
+        d = (4, (37.6, 55.715))
+        self.assertEqual(nearby_triple([a, b, d], origin=a[1]), [])
+        self.assertEqual(nearby_triple([c, b, d], origin=a[1]), [2, 4, 3])
+
+    def test_random_without_origin_uses_public_visits_with_remaining_hours(self):
+        first = self.events[0]
+        ids = []
+        for i in range(3):
+            venue = Venue.objects.create(name=f"Парк {i}", slug=f"park-{i}", address="Москва",
+                                         location=Point(37.61 + i / 1000, 55.75))
+            event = Event.objects.create(title=f"Парк {i}", slug=f"garden-{i}", venue=venue,
+                                         category=first.category, source=first.source, is_ongoing=True,
+                                         status=PublicationStatus.PUBLISHED)
+            ids.append(event.pk)
+            hours = VisitingHours.objects.create(event=event, on_date=timezone.localdate(), hours="00:00–24:00")
+        url = reverse("catalog:walk_random")
+
+        def route(start=None):
+            return self.client.post(url, {"origin": start}, content_type="application/json").json()["ids"]
+
+        self.assertEqual(set(route()), set(ids))
+        self.assertEqual(route({"lng": 35, "lat": 55}), [])
+        self.assertEqual(route({"lng": 37.61, "lat": 55.75}), [])
+        hours.hours = ""
+        hours.save()
+        self.assertEqual(route(), [])
 
     def test_random_walk_checks_method_csrf_and_coordinates(self):
         url = reverse("catalog:walk_random")

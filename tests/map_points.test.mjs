@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMapPointStore, MAP_POINTS_KEY, MAP_POINTS_LIMIT, parseCoordinate } from "../static/js/map-points.js";
+import { accountPointStore, initialWalkData, createMapPointStore, MAP_POINTS_KEY, MAP_POINTS_LIMIT, parseCoordinate } from "../static/js/map-points.js";
 
 const place = { name: "  Наша площадка  ", address: "Москва, наш двор", note: "Есть качели", lat: 55.75, lng: 37.62 };
 function memory() {
@@ -110,4 +110,54 @@ test("an ID collision cannot overwrite a different place", () => {
   store.save(place);
   expectCode(() => store.save({ ...place, name: "Другая точка" }), "id");
   assert.equal(store.list()[0].name, "Наша площадка");
+});
+
+test("private points stay encrypted and only the signed-in owner can reopen or modify them", async () => {
+  const storage = memory();
+  const token = { owner: "alice", key: btoa("x".repeat(32)) };
+  let session = token;
+  const open = owner => accountPointStore(storage, owner, async () => session);
+  expectCode(() => open(""), "login_required");
+  storage.setItem(MAP_POINTS_KEY, JSON.stringify([{ ...place, id: "guest" }]));
+  const alice = open("alice");
+  await alice.refresh();
+  assert.deepEqual(alice.list(), []);
+  const saved = await alice.save(place);
+  assert.ok(!storage.getItem(alice.key).includes("Москва"));
+  assert.equal(JSON.parse(storage.getItem(MAP_POINTS_KEY))[0].id, "guest");
+  const second = open("alice");
+  await second.refresh();
+  assert.deepEqual(second.list(), [saved]);
+  await second.save({ ...place, name: "Парк" }, saved.id);
+  await alice.refresh();
+  assert.equal(alice.list()[0].name, "Парк");
+  session = { owner: "bob", key: btoa("y".repeat(32)) };
+  const bob = open("bob");
+  await bob.refresh();
+  assert.deepEqual(bob.list(), []);
+  await assert.rejects(alice.remove(saved.id), { code: "login_required" });
+  await assert.rejects(alice.save(place), { code: "login_required" });
+  storage.setItem(bob.key, storage.getItem(alice.key));
+  await assert.rejects(bob.refresh());
+  session = token;
+  await alice.remove(saved.id);
+  assert.deepEqual(alice.list(), []);
+});
+
+test("unknown legacy personal refs and private route names cannot move to another account", () => {
+  const storage = memory();
+  storage.setItem("kidstime:walk", JSON.stringify(["personal:home", 4, 6]));
+  storage.setItem("kidstime:saved-walks", JSON.stringify([
+    { id: "r1", name: "Парк", ids: [7] },
+    { id: "r2", name: "Дом", ids: ["personal:home", 5] },
+    { id: "r3", name: "Дача", ids: [5], origin_id: "personal:house" },
+  ]));
+  for (const owner of ["", "alice", "bob"]) {
+    assert.deepEqual(initialWalkData(storage, owner), ["4", "6"]);
+    assert.deepEqual(initialWalkData(storage, owner, true), [{ id: "r1", name: "Парк", ids: ["7"] }]);
+  }
+  storage.setItem("kidstime:walk:alice", JSON.stringify(["personal:new"]));
+  assert.deepEqual(initialWalkData(storage, "bob"), ["4", "6"]);
+  assert.deepEqual(initialWalkData(storage, ""), ["4", "6"]);
+  assert.deepEqual(initialWalkData(storage, "alice"), ["personal:new"]);
 });

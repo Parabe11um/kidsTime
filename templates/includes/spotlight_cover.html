@@ -2,7 +2,7 @@
     {% if not preview %}<a href="{{ event.get_absolute_url }}" aria-label="Открыть {{ event.title }}">{% endif %}
     {% if cover_url %}
         <img src="{{ cover_url }}" alt="" referrerpolicy="no-referrer"
-             {% if preview or not forloop.first %}loading="lazy"{% endif %}>
+             loading="lazy">
     {% endif %}
     {% if not preview %}</a>{% endif %}
     <div class="spotlight-card__badges">

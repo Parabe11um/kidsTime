@@ -52,7 +52,7 @@ class DemoVisibilityTests(TestCase):
             self.assertEqual([row["id"] for row in data["results"]], [self.real.pk])
         route = self.client.post(reverse("catalog:walk_random"), {"origin": {"lat": 55.75, "lng": 37.63}},
                                  content_type="application/json")
-        self.assertEqual(route.json()["ids"], [self.real.pk])
+        self.assertEqual(route.json()["ids"], [])  # No partial route and no hidden demo stops.
         cards = reverse("favorites:cards")
         self.assertNotContains(self.client.get(cards, ids), self.demo.title)
         user = get_user_model().objects.create_user("reader")

@@ -1,19 +1,17 @@
+import base64
 import json
-from random import sample
 
 from django.conf import settings
-from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.geos import Point
-from django.contrib.gis.measure import D
-from django.db.models import Exists, OuterRef, Q, Subquery
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from apps.accounts.limits import rate_limited
-from .models import Event, EventSession, Venue
-from .opening import matching_ids
+from .models import Event
+from .services.random_walk import random_walk_ids
 from .services.routing import RoutingUnavailable, geocode, route_legs, valid_coordinate
 from .views import WALK_POINT_LIMIT
 
@@ -53,36 +51,30 @@ def _limited(request, action):
 @require_POST
 def walk_random(request):
     try:
-        origin = _point(_body(request).get("origin"))
+        payload = _body(request)
+        if "origin" not in payload:
+            raise ValueError
+        origin = _point(payload["origin"]) if payload["origin"] is not None else None
     except (ValueError, TypeError, UnicodeError, RecursionError, OverflowError):
         return _error("invalid_request", 400)
     limited = _limited(request, "walk-random")
     if limited is not None:
         return limited
 
-    center = Point(origin["lng"], origin["lat"], srid=4326)
-    sessions = EventSession.objects.filter(event_id=OuterRef("pk"))
-    now = timezone.localtime()
-    today = now.date()
-    visits = matching_ids(
-        Event.objects.visible().filter(venue__is_published=True, venue__location__distance_lte=(center, D(km=10))),
-        today, today, now.hour * 60 + now.minute,
-    )
-    events_at_venue = (
-        Event.objects.visible()
-        .filter(Q(is_ongoing=False) | Q(pk__in=visits), venue_id=OuterRef("pk"))
-        .filter(~Exists(sessions) | Exists(sessions.filter(starts_at__gte=timezone.now())))
-        .order_by("-is_featured", "title", "pk")
-    )
-    candidates = list(
-        Venue.objects.filter(is_published=True, location__distance_lte=(center, D(km=10)))
-        .annotate(event_id=Subquery(events_at_venue.values("pk")[:1]))
-        .filter(event_id__isnull=False)
-        .order_by(Distance("location", center), "pk")
-        .values_list("event_id", flat=True)[:12]
-    )
-    selected = set(sample(candidates, min(3, len(candidates))))
-    return JsonResponse({"ids": [event_id for event_id in candidates if event_id in selected]})
+    center = Point(origin["lng"], origin["lat"], srid=4326) if origin else None
+    return JsonResponse({"ids": random_walk_ids(center)})
+
+
+@never_cache
+@require_POST
+def personal_points_key(request):
+    """Unlock only this account's browser-local data. Never receive names or coordinates."""
+    user = request.user
+    if not user.is_authenticated:
+        return _error("login_required", 401)
+    identity = f"{user.pk}:{user.date_joined.isoformat()}"
+    key = salted_hmac("catalog.local-points.v2", identity, algorithm="sha256").digest()
+    return JsonResponse({"owner": str(user.pk), "key": base64.b64encode(key).decode("ascii")})
 
 
 @never_cache

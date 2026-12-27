@@ -1,3 +1,4 @@
+{% if request.user.is_authenticated %}
 <div class="map-point-tools" data-personal-tools hidden>
     <button type="button" class="primary-button" data-point-add aria-pressed="false">+ Добавить точку</button>
     <button type="button" class="secondary-button" data-points-open aria-controls="personal-points" aria-expanded="false">Мои точки <span data-points-count>0</span></button>
@@ -13,7 +14,7 @@
 <aside class="map-personal-panel" id="personal-points" data-points-panel aria-labelledby="personal-points-title" hidden>
     <button type="button" class="map-sheet__close" data-points-close aria-label="Закрыть мои точки">{% include "includes/icon.html" with name="close" %}</button>
     <h2 id="personal-points-title">Мои точки</h2>
-    <p class="map-point-hint">Эти места видны только в этом браузере. При очистке данных браузера они удалятся.</p>
+    <p class="map-point-hint">Эти места доступны после входа в ваш аккаунт в этом браузере. При очистке данных сайта они удалятся.</p>
     <p data-points-empty>Пока нет сохранённых точек.</p>
     <ul class="map-personal-list" data-points-list></ul>
     <button type="button" class="primary-button" data-point-add>+ Добавить точку</button>
@@ -58,3 +59,10 @@
         </div>
     </form>
 </dialog>
+{% else %}
+<div class="map-point-tools">
+    <button type="button" class="primary-button" data-panel-open="points-login" aria-controls="points-login" aria-expanded="false">+ Добавить точку</button>
+    <button type="button" class="secondary-button" data-panel-open="points-login" aria-controls="points-login" aria-expanded="false">Мои точки</button>
+</div>
+{% include "includes/points_login.html" %}
+{% endif %}
