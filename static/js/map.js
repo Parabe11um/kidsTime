@@ -2,12 +2,8 @@ const root = document.querySelector("[data-map-root]");
 
 if (root) {
   await window.KidsTimeReady;
-  // Django fingerprints the module URL in the template, including after collectstatic.
-  const { createMapPointStore, MAP_POINTS_KEY, MAP_POINTS_LIMIT, parseCoordinate, validCoordinates } = await import(root.dataset.pointsModule);
-  const store = createMapPointStore({
-    getItem: key => window.localStorage.getItem(key),
-    setItem: (key, value) => window.localStorage.setItem(key, value),
-  });
+  const { personalStore: store, places } = window.KidsTimeWalk;
+  const { createCatalogLayer, MAP_POINTS_LIMIT, parseCoordinate, validCoordinates } = places;
   const find = selector => root.querySelector(selector);
   const unavailable = find("[data-map-unavailable]");
   const eventSheet = find("[data-map-sheet]");
@@ -21,11 +17,12 @@ if (root) {
   const status = find("[data-points-status]");
   const pointText = point => `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`;
   let map, api, draftMarker, draft = null, selecting = false, activeId = null, opener;
-  let points = [], personalMarkers = [], eventMarkers = [], catalogLoading = false;
+  let points = [], personalMarkers = [];
 
-  function announce(message) { status.textContent = message; status.hidden = !message; }
+  function announce(message) { if (!status) return; status.textContent = message; status.hidden = !message; }
   function messageFor(error) {
     return ({
+      login_required: "Войдите в аккаунт заново, чтобы изменить личную точку.",
       name: "Укажите название точки: от 1 до 80 символов.",
       address: "Адрес должен быть не длиннее 200 символов.",
       note: "Заметка должна быть не длиннее 500 символов.",
@@ -39,7 +36,9 @@ if (root) {
     (opener?.isConnected && opener.getClientRects().length ? opener : panelButton).focus({ preventScroll: true });
   }
   function closeSheets() {
-    eventSheet.hidden = true; personalSheet.hidden = true; panel.hidden = true;
+    eventSheet.hidden = true;
+    if (!store) return;
+    personalSheet.hidden = true; panel.hidden = true;
     panelButton.setAttribute("aria-expanded", "false"); activeId = null;
   }
   function setSelecting(value) {
@@ -79,7 +78,7 @@ if (root) {
   function refreshPoints() {
     try { points = store.list(); }
     catch (_) {
-      announce("Браузер не разрешает открыть сохранённые точки. Проверьте настройки хранения данных сайта.");
+      announce("Не удалось открыть личные точки. Обновите страницу и проверьте вход в аккаунт.");
       return false;
     }
     find("[data-points-count]").textContent = String(points.length);
@@ -149,66 +148,72 @@ if (root) {
     if (id && points.some(point => point.id === id)) showPoint(id, panelButton);
     else restoreFocus();
   }
-  root.querySelectorAll("[data-point-add]").forEach(button => button.addEventListener("click", () => beginAdd(button)));
-  find("[data-point-manual]").addEventListener("click", openEditor);
-  find("[data-point-selection-cancel]").addEventListener("click", cancelDraft);
-  find("[data-point-pick]").addEventListener("click", () => {
-    draft = readForm(); dialog.close("pick"); beginSelection();
+  if (store) {
+    root.querySelectorAll("[data-point-add]").forEach(button => button.addEventListener("click", () => beginAdd(button)));
+    find("[data-point-manual]").addEventListener("click", openEditor);
+    find("[data-point-selection-cancel]").addEventListener("click", cancelDraft);
+    find("[data-point-pick]").addEventListener("click", () => {
+      draft = readForm(); dialog.close("pick"); beginSelection();
+    });
+    root.querySelectorAll("[data-point-cancel]").forEach(button => button.addEventListener("click", () => dialog.close("cancel")));
+    dialog.addEventListener("close", () => {
+      if (dialog.returnValue === "pick") return;
+      if (dialog.returnValue !== "saved") cancelDraft();
+    });
+    form.addEventListener("submit", async event => {
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      event.preventDefault();
+      try {
+        const values = readForm(), point = await store.save(values, values.id);
+        dialog.close("saved"); clearDraft();
+        document.dispatchEvent(new Event("kidstime:personal-points-changed"));
+        showPoint(point.id, panelButton);
+        announce(values.id ? "Изменения сохранены в этом браузере." : "Точка сохранена в этом браузере.");
+      } catch (error) {
+        errorText.textContent = messageFor(error); errorText.hidden = false;
+        const field = error.code === "coordinates" ? "lat" : error.code;
+        form.elements.namedItem(field)?.focus();
+      } finally { submit.disabled = false; }
+    });
+    panelButton.addEventListener("click", () => {
+      const open = panel.hidden; clearDraft(); closeSheets(); announce("");
+      if (open && refreshPoints()) { panel.hidden = false; panelButton.setAttribute("aria-expanded", "true"); find("[data-points-close]").focus(); }
+    });
+    find("[data-points-close]").addEventListener("click", () => { closeSheets(); panelButton.focus(); });
+    find("[data-personal-close]").addEventListener("click", () => { closeSheets(); restoreFocus(); });
+    find("[data-personal-edit]").addEventListener("click", () => {
+      const point = points.find(item => item.id === activeId); if (!point) return;
+      draft = { ...point }; closeSheets(); opener = panelButton; openEditor();
+    });
+    find("[data-personal-delete]").addEventListener("click", async () => {
+      const point = points.find(item => item.id === activeId);
+      if (!point || !window.confirm(`Удалить точку «${point.name}» из этого браузера?`)) return;
+      try {
+        await store.remove(point.id); closeSheets(); panelButton.focus();
+        document.dispatchEvent(new Event("kidstime:personal-points-changed")); announce("Точка удалена.");
+      } catch (error) { announce(messageFor(error)); }
+    });
+    find("[data-personal-start]").addEventListener("click", () => {
+      const walk = window.KidsTimeWalk;
+      const point = walk.places.resolvePersonalOrigin(walk.places.personalPointRef(activeId), points);
+      if (point && walk.setOrigin(point)) announce("Точка выбрана началом. Нажмите «Открыть маршрут», чтобы продолжить.");
+    });
+    document.addEventListener("kidstime:walk-origin-changed", updatePersonalActions);
+    document.addEventListener("kidstime:walk-changed", updatePersonalActions);
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || dialog.open) return;
+      if (selecting) { event.preventDefault(); cancelDraft(); }
+      else if (!panel.hidden || !personalSheet.hidden) { closeSheets(); restoreFocus(); }
+    });
+    document.addEventListener("kidstime:personal-points-changed", refreshPoints);
+    find("[data-personal-tools]").hidden = false;
+    refreshPoints();
+  }
+  find("[data-map-sheet-close]").addEventListener("click", () => {
+    eventSheet.hidden = true;
+    find("[data-map-list]").value = "";
   });
-  root.querySelectorAll("[data-point-cancel]").forEach(button => button.addEventListener("click", () => dialog.close("cancel")));
-  dialog.addEventListener("close", () => {
-    if (dialog.returnValue === "pick") return;
-    if (dialog.returnValue !== "saved") cancelDraft();
-  });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    try {
-      const values = readForm(), point = store.save(values, values.id);
-      dialog.close("saved"); clearDraft(); refreshPoints(); showPoint(point.id, panelButton);
-      document.dispatchEvent(new Event("kidstime:personal-points-changed"));
-      announce(values.id ? "Изменения сохранены в этом браузере." : "Точка сохранена в этом браузере.");
-    } catch (error) {
-      errorText.textContent = messageFor(error); errorText.hidden = false;
-      const field = error.code === "coordinates" ? "lat" : error.code;
-      form.elements.namedItem(field)?.focus();
-    }
-  });
-  panelButton.addEventListener("click", () => {
-    const open = panel.hidden; clearDraft(); closeSheets(); announce("");
-    if (open) { refreshPoints(); panel.hidden = false; panelButton.setAttribute("aria-expanded", "true"); find("[data-points-close]").focus(); }
-  });
-  find("[data-points-close]").addEventListener("click", () => { closeSheets(); panelButton.focus(); });
-  find("[data-personal-close]").addEventListener("click", () => { closeSheets(); restoreFocus(); });
-  find("[data-personal-edit]").addEventListener("click", () => {
-    const point = points.find(item => item.id === activeId); if (!point) return;
-    draft = { ...point }; closeSheets(); opener = panelButton; openEditor();
-  });
-  find("[data-personal-delete]").addEventListener("click", () => {
-    const point = points.find(item => item.id === activeId);
-    if (!point || !window.confirm(`Удалить точку «${point.name}» из этого браузера?`)) return;
-    try {
-      store.remove(point.id); closeSheets(); refreshPoints(); panelButton.focus();
-      document.dispatchEvent(new Event("kidstime:personal-points-changed")); announce("Точка удалена.");
-    } catch (error) { announce(messageFor(error)); }
-  });
-  find("[data-personal-start]").addEventListener("click", () => {
-    const walk = window.KidsTimeWalk;
-    const point = walk.places.resolvePersonalOrigin(walk.places.personalPointRef(activeId), points);
-    if (point && walk.setOrigin(point)) announce("Точка выбрана началом. Нажмите «Открыть маршрут», чтобы продолжить.");
-  });
-  document.addEventListener("kidstime:walk-origin-changed", updatePersonalActions);
-  document.addEventListener("kidstime:walk-changed", updatePersonalActions);
-  document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || dialog.open) return;
-    if (selecting) { event.preventDefault(); cancelDraft(); }
-    else if (!panel.hidden || !personalSheet.hidden) { closeSheets(); restoreFocus(); }
-  });
-  window.addEventListener("storage", event => {
-    if (event.key === MAP_POINTS_KEY || event.key === null) refreshPoints();
-  });
-  find("[data-map-sheet-close]").addEventListener("click", () => { eventSheet.hidden = true; });
-  find("[data-personal-tools]").hidden = false;
-  refreshPoints();
 
   function showEvent(event) {
     if (selecting) return;
@@ -233,30 +238,12 @@ if (root) {
     window.KidsTimeWalk?.refreshButton(walkButton);
     eventSheet.hidden = false;
   }
-  async function loadEvents() {
-    if (catalogLoading || !map) return;
-    catalogLoading = true;
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 12000);
-    const retry = find("[data-map-events-retry]"); retry.disabled = true;
-    try {
-      const response = await fetch(root.dataset.endpoint, { headers: { Accept: "application/json" }, signal: controller.signal });
-      if (!response.ok) throw new Error("events unavailable");
-      const payload = await response.json();
-      if (!Array.isArray(payload.results)) throw new Error("events unavailable");
-      eventMarkers.forEach(marker => map.removeChild(marker)); eventMarkers = [];
-      payload.results.filter(validCoordinates).forEach(event => {
-        const button = document.createElement("button");
-        button.type = "button"; button.className = "map-marker"; button.setAttribute("aria-label", event.title);
-        button.append(document.createElement("span"));
-        button.addEventListener("click", click => { click.stopPropagation(); showEvent(event); });
-        const marker = new api.YMapMarker({ coordinates: [event.lng, event.lat] }, button);
-        map.addChild(marker); eventMarkers.push(marker);
-      });
-      find("[data-map-events-status]").hidden = true;
-    } catch (_) { find("[data-map-events-status]").hidden = false; }
-    finally { clearTimeout(timer); catalogLoading = false; retry.disabled = false; }
-  }
-  find("[data-map-events-retry]").addEventListener("click", loadEvents);
+  const catalog = createCatalogLayer(root.dataset.endpoint, find("[data-map-list]"), find("[data-map-events-retry]"),
+    showEvent, count => {
+      find("[data-map-events-status]").hidden = count !== null;
+      find("[data-map-empty]").hidden = count !== 0;
+    });
+  catalog.load();
 
   async function loadMap() {
     if (root.dataset.mapEnabled !== "true") { unavailable.hidden = false; return; }
@@ -286,8 +273,8 @@ if (root) {
         if (validCoordinates(point)) { Object.assign(draft, point); openEditor(); }
       } }));
       unavailable.hidden = true; renderPersonalMarkers(); paintDraft();
-      if (dialog.open) find("[data-point-pick]").hidden = false;
-      loadEvents();
+      if (dialog?.open) find("[data-point-pick]").hidden = false;
+      catalog.attach(map);
     } catch (_) { unavailable.hidden = false; }
     finally {
       clearTimeout(timer);

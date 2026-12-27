@@ -207,15 +207,15 @@
     from.addEventListener("change", sync); until.addEventListener("change", sync); sync();
   });
 
-  const storageKey = "kidstime:saved-walks";
+  const storageKey = "kidstime:saved-walks:" + (window.KidsTimeWalk.owner || "guest");
   const maximumRoutes = 20;
   const walk = window.KidsTimeWalk;
   const notice = (text) => walk?.notice(text);
   const normalizeIds = walk.normalizeIds;
   const readRoutes = () => {
     try {
-      const values = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      return walk.places.normalizeSavedWalks(values);
+      const routes = walk.places.initialWalkData(localStorage, walk.owner, true);
+      return walk.owner ? routes : routes.filter(route => !route.origin_id && !route.ids.some(walk.places.personalPointId));
     } catch (_) { return []; }
   };
   const writeRoutes = (routes) => {

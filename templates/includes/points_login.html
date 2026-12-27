@@ -1,0 +1,8 @@
+<dialog class="walk-personal-dialog points-login" id="points-login" aria-labelledby="points-login-title">
+    <button class="panel-close round-button" type="button" data-panel-close aria-label="Закрыть">{% include "includes/icon.html" with name="close" %}</button>
+    <h2 id="points-login-title">Мои точки</h2>
+    <p>Войдите или зарегистрируйтесь, чтобы добавлять и выбирать свои точки.</p>
+    <p>Места из каталога и случайные маршруты доступны без входа.</p>
+    <a class="primary-button" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode:'' }}">Войти</a>
+    <a class="secondary-button route-button" href="{% url 'accounts:register' %}">Зарегистрироваться</a>
+</dialog>

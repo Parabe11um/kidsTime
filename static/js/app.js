@@ -1,12 +1,38 @@
 window.KidsTimeReady = (async () => {
   const places = await import(document.body.dataset.pointsModule);
-  const personalStore = places.createMapPointStore({
-    getItem: key => window.localStorage.getItem(key),
-    setItem: (key, value) => window.localStorage.setItem(key, value),
-  });
+  const accountRoot = document.querySelector("[data-account-favorites]");
+  const accountMode = Boolean(accountRoot);
+  const owner = accountRoot?.dataset.walkOwner || "";
+  const scope = owner || "guest";
   const favoriteStorageKey = "kidstime:favorites";
-  const walkStorageKey = "kidstime:walk";
-  const originStorageKey = "kidstime:walk-origin:v1";
+  const walkStorageKey = "kidstime:walk:" + scope;
+  const originStorageKey = "kidstime:walk-origin:v2:" + scope;
+  const activeOwnerKey = "kidstime:active-owner";
+  const usesPoints = document.querySelector("[data-map-root],[data-walk-root],[data-saved-walks]");
+  const personalStore = owner && usesPoints ? places.accountPointStore({
+    getItem: key => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  }, owner, async () => {
+    const response = await fetch(accountRoot.dataset.pointsKeyUrl, {
+      method: "POST", cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(6000),
+      headers: { "X-CSRFToken": accountRoot.querySelector("[name=csrfmiddlewaretoken]").value },
+    });
+    if (response.status === 401) throw new places.MapPointError("login_required");
+    if (!response.ok) throw new places.MapPointError("storage");
+    return response.json();
+  }) : null;
+  try { localStorage.setItem(activeOwnerKey, scope); } catch (_) { /* Browser storage disabled. */ }
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && usesPoints) window.location.reload();
+  });
+  const refreshPersonal = async () => {
+    try { await personalStore?.refresh(); }
+    catch (error) {
+      if (error.code === "login_required") { window.location.reload(); return; }
+      // A locked store must not be mistaken for an empty one.
+    }
+  };
+  await refreshPersonal();
   let loadedWalkEvents = [];
   const defaultWalkLimit = 9;
 
@@ -34,8 +60,6 @@ window.KidsTimeReady = (async () => {
     if (!button.querySelector(".ui-icon")) button.textContent = selected ? "♥" : "♡";
   };
 
-  const accountRoot = document.querySelector("[data-account-favorites]");
-  const accountMode = Boolean(accountRoot);
   const favorites = accountMode
     ? new Set(JSON.parse(document.getElementById("account-favorites").textContent).map(String))
     : readFavorites();
@@ -149,11 +173,11 @@ window.KidsTimeReady = (async () => {
     ? configuredWalkLimit
     : defaultWalkLimit;
 
-  const normalizeWalkIds = values => places.normalizeWalkRefs(values, walkLimit);
+  const normalizeWalkIds = values => places.normalizeWalkRefs(values, walkLimit).filter(id => owner || !places.personalPointId(id));
 
   const readWalkIds = () => {
     try {
-      return normalizeWalkIds(JSON.parse(window.localStorage.getItem(walkStorageKey) || "[]"));
+      return normalizeWalkIds(places.initialWalkData(localStorage, owner));
     } catch (_error) {
       return [];
     }
@@ -162,11 +186,12 @@ window.KidsTimeReady = (async () => {
   let walkIds = readWalkIds();
   let noticeTimer;
   const readOriginRef = () => {
+    if (!owner) return null;
     try { const ref = localStorage.getItem(originStorageKey); return places.personalPointId(ref) ? ref : null; }
     catch (_) { return null; }
   };
   let originRef = readOriginRef(), transientOrigin = null;
-  const getPersonalPoints = () => personalStore.list();
+  const getPersonalPoints = () => personalStore?.list() || [];
   const getOrigin = () => {
     if (!originRef) return transientOrigin ? { ...transientOrigin } : null;
     try { return places.resolvePersonalOrigin(originRef, getPersonalPoints()); }
@@ -188,6 +213,7 @@ window.KidsTimeReady = (async () => {
   };
   const setOrigin = point => {
     const ref = point?.source === "personal" ? places.personalPointRef(point.pointId) : null;
+    if (point?.source === "personal" && (!owner || !ref)) return false;
     if (ref) {
       try { if (!places.resolvePersonalOrigin(ref, getPersonalPoints())) { showWalkNotice("Личная точка уже удалена. Выберите другую."); return false; } }
       catch (_) { showWalkNotice("Не удалось открыть личные точки. Проверьте настройки браузера."); return false; }
@@ -275,11 +301,11 @@ window.KidsTimeReady = (async () => {
     notice: showWalkNotice,
     refreshButton: refreshWalkButton,
     getOrigin, setOrigin, getOriginRef: () => originRef,
-    getPersonalPoints, places,
+    getPersonalPoints, places, personalStore, owner,
     normalizeIds: normalizeWalkIds,
     isComplete: () => loadedWalkEvents.length > 0 && !walkRoot?.hasAttribute("aria-busy") && (!originRef || Boolean(getOrigin())),
     restore: (ids, ref) => {
-      const next = places.personalPointId(ref) ? ref : null;
+      const next = owner && places.personalPointId(ref) ? ref : null;
       if ((next || originRef) && !writeOriginRef(next)) return false;
       originRef = next; transientOrigin = null; replaceWalkIds(ids); originChanged(); return true;
     },
@@ -314,7 +340,10 @@ window.KidsTimeReady = (async () => {
       document.querySelectorAll("[data-favorite-button]").forEach((button) => refreshFavoriteButton(button, favorites));
       loadFavoriteCards();
     }
-    if (event.key === places.MAP_POINTS_KEY || event.key === null) document.dispatchEvent(new Event("kidstime:personal-points-changed"));
+    if (event.key === activeOwnerKey && event.newValue !== scope) { window.location.reload(); return; }
+    if (personalStore && (event.key === personalStore.key || event.key === null)) {
+      refreshPersonal().then(() => document.dispatchEvent(new Event("kidstime:personal-points-changed")));
+    }
     if (event.key === originStorageKey || event.key === null) { originRef = readOriginRef(); transientOrigin = null; originChanged(); }
     if (event.key !== walkStorageKey && event.key !== null) return;
     walkIds = readWalkIds();
@@ -324,6 +353,7 @@ window.KidsTimeReady = (async () => {
 
   document.addEventListener("kidstime:personal-points-changed", () => {
     originChanged();
+    if (!personalStore) return;
     try {
       const available = new Set(getPersonalPoints().map(point => places.personalPointRef(point.id)));
       const ids = walkIds.filter(id => !places.personalPointId(id) || available.has(id));
@@ -345,8 +375,9 @@ window.KidsTimeReady = (async () => {
     const walkRouteUrl = (events) => {
       const points = events.map((event) => encodeURIComponent(`${event.lat},${event.lng}`));
       const origin = getOrigin();
-      const start = origin ? `${origin.lat},${origin.lng}` : "";
-      return `https://yandex.ru/maps/?rtext=${encodeURIComponent(start)}~${points.join("~")}&rtt=pd`;
+      if (origin) points.unshift(encodeURIComponent(`${origin.lat},${origin.lng}`));
+      if (points.length === 1) points.unshift("");
+      return `https://yandex.ru/maps/?rtext=${points.join("~")}&rtt=pd`;
     };
 
     const makeButton = (label, className, ariaLabel) => {
@@ -380,7 +411,7 @@ window.KidsTimeReady = (async () => {
       }
       const number = document.createElement("span");
       number.className = "walk-item__number";
-      number.textContent = String(index + 2);
+      number.textContent = String(index + (getOrigin() ? 2 : 1));
 
       const content = document.createElement("div");
       content.className = "walk-item__content";
@@ -563,7 +594,11 @@ window.KidsTimeReady = (async () => {
 
     window.KidsTimeWalk.reload = loadWalk;
     document.addEventListener("kidstime:walk-changed", loadWalk);
-    document.addEventListener("kidstime:walk-origin-changed", () => updateRouteLink(loadedWalkEvents));
+    document.addEventListener("kidstime:walk-origin-changed", () => {
+      updateRouteLink(loadedWalkEvents);
+      const first = getOrigin() ? 2 : 1;
+      list.querySelectorAll(".walk-item__number").forEach((el, i) => { el.textContent = String(first + i); });
+    });
     loadWalk();
   }
 

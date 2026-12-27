@@ -7,6 +7,7 @@
     <div class="walk-page"
          data-walk-root
          data-endpoint="{% url 'catalog:walk_events_api' %}"
+         data-catalog-endpoint="{% url 'catalog:map_events_api' %}"
          data-random-endpoint="{% url 'catalog:walk_random' %}"
          data-geocode-endpoint="{% url 'catalog:walk_geocode' %}"
          data-geocoder-enabled="{{ walk_geocoder_enabled|yesno:'true,false' }}"
@@ -27,7 +28,7 @@
                     <button class="walk-clear" type="button" data-walk-clear hidden>Очистить</button>
                 </div>
                 <div class="walk-origin">
-                    <span class="walk-origin__number">1</span>
+                    <span class="walk-origin__number" data-origin-number>+</span>
                     <div class="walk-origin__copy">
                         <strong data-walk-origin-title>Начальная точка</strong>
                         <button class="walk-origin__choice" type="button" data-walk-origin-open aria-controls="walk-origin-dialog" aria-expanded="false"><span data-walk-origin-label>Выбрать на карте</span></button>
@@ -42,12 +43,15 @@
                     <div class="empty-state walk-empty">
                         <span class="empty-route-art"><img src="{% static 'illustrations/empty-route.png' %}" alt=""></span>
                         <h2>Куда отправимся?</h2>
-                        <p>Добавьте мероприятия или свои сохранённые точки. Их можно будет расставить в удобном порядке.</p>
+                        <p>Добавьте места из каталога или выберите их на карте.</p>
                     </div>
                 </template>
                 <a class="walk-add"
                    href="{% url 'catalog:event_list' %}"><span class="ui-icon ui-icon--plus" aria-hidden="true"></span> Добавить место</a>
-                <button class="secondary-button walk-add-personal" type="button" data-walk-points-open aria-controls="walk-personal-points" aria-expanded="false">Выбрать из моих точек</button>
+                <button class="secondary-button walk-add-personal" type="button" data-walk-catalog-open aria-controls="walk-origin-dialog" aria-expanded="false">Добавить с карты</button>
+                <button class="secondary-button walk-add-personal" type="button"
+                        {% if request.user.is_authenticated %}data-walk-points-open aria-controls="walk-personal-points"{% else %}data-panel-open="points-login" aria-controls="points-login"{% endif %}
+                        aria-expanded="false">Выбрать из моих точек</button>
             </section>
             <div class="walk-sidebar">
               <aside class="walk-summary">
@@ -65,11 +69,8 @@
               </aside>
                 <section class="walk-random" aria-labelledby="walk-random-title">
                     <h2 id="walk-random-title">Не знаете, что выбрать?</h2>
-                    <p>Постройте случайный маршрут по ближайшим точкам</p>
-                    <button class="secondary-button" type="button" data-walk-random aria-controls="walk-origin-dialog" aria-expanded="false">
-                        <span class="walk-random__label">Случайный маршрут</span>
-                        <span class="walk-random__build-label">Построить маршрут</span>
-                    </button>
+                    <p>Подберём три места в пределах 2 км друг от друга по прямой.</p>
+                    <button class="secondary-button" type="button" data-walk-random>Случайный маршрут</button>
                     <p class="walk-random__status" data-walk-random-status role="status" hidden></p>
                 </section>
                 <p class="walk-storage-note">Маршрут сохраняется в этом браузере.</p>
@@ -78,25 +79,33 @@
         <dialog class="walk-origin-dialog" id="walk-origin-dialog" data-walk-origin-dialog aria-labelledby="walk-origin-dialog-title">
             <button class="panel-close round-button" type="button" data-panel-close aria-label="Закрыть">{% include "includes/icon.html" with name="close" %}</button>
             <h2 id="walk-origin-dialog-title">Откуда начнём прогулку?</h2>
-            <p>Выберите точку на карте или определите своё местоположение.</p>
-            <details class="walk-personal-origins">
-                <summary>Выбрать из моих точек</summary>
-                <div class="walk-personal-choices" data-origin-personal-points></div>
-            </details>
-            <p data-random-replace-note hidden>Случайный маршрут заменит точки текущей прогулки.</p>
-            <button class="secondary-button walk-origin-dialog__locate" type="button" data-walk-locate>{% include "includes/icon.html" with name="location" %}<span>Моё местоположение</span></button>
-            {% if walk_geocoder_enabled %}
-            <form class="walk-address-search" data-origin-search>
-                <label class="sr-only" for="walk-address">Адрес начальной точки</label>
-                <input id="walk-address" name="query" type="search" minlength="2" maxlength="200" placeholder="Введите адрес" autocomplete="off" required>
-                <button class="primary-button" type="submit">Найти</button>
-            </form>
-            <div class="walk-address-results" data-origin-results></div>
-            {% endif %}
+            <div data-origin-only>
+                {% if request.user.is_authenticated %}
+                <details class="walk-personal-origins">
+                    <summary>Выбрать из моих точек</summary>
+                    <div class="walk-personal-choices" data-origin-personal-points></div>
+                </details>
+                {% else %}
+                <button type="button" class="text-link walk-personal-origins" data-panel-open="points-login" aria-controls="points-login" aria-expanded="false">Выбрать из моих точек</button>
+                {% endif %}
+                <button class="secondary-button walk-origin-dialog__locate" type="button" data-walk-locate>{% include "includes/icon.html" with name="location" %}<span>Моё местоположение</span></button>
+                {% if walk_geocoder_enabled %}
+                <form class="walk-address-search" data-origin-search>
+                    <label class="sr-only" for="walk-address">Адрес начальной точки</label>
+                    <input id="walk-address" name="query" type="search" minlength="2" maxlength="200" placeholder="Введите адрес" autocomplete="off" required>
+                    <button class="primary-button" type="submit">Найти</button>
+                </form>
+                <div class="walk-address-results" data-origin-results></div>
+                {% endif %}
+            </div>
+            <select class="walk-catalog-list" data-map-list aria-label="Места из каталога" disabled>
+                <option>Загружаем места…</option>
+            </select>
+            <button class="text-link" type="button" data-catalog-retry hidden>Повторить загрузку мест</button>
             <p class="walk-origin-dialog__status" data-origin-dialog-status role="status"></p>
             <div class="walk-origin-map" data-origin-map aria-label="Карта выбора начальной точки"></div>
             <button class="text-link" type="button" data-origin-map-retry hidden>Повторить загрузку карты</button>
-            <details class="walk-coordinates" data-origin-coordinates>
+            <details class="walk-coordinates" data-origin-coordinates data-origin-only>
                 <summary>Указать координаты</summary>
                 <form data-origin-coordinate-form>
                     <label>Широта<input name="lat" type="number" step="any" min="-90" max="90" inputmode="decimal" required></label>
@@ -107,9 +116,18 @@
             <p class="walk-origin-selection" data-origin-selection>Точка пока не выбрана.</p>
             <div class="walk-origin-dialog__actions">
                 <button class="primary-button" type="button" data-origin-confirm disabled>Начать отсюда</button>
-                <button class="secondary-button" type="button" data-origin-clear hidden>Убрать начальную точку</button>
+                <button class="secondary-button" type="button" data-origin-clear data-origin-only hidden>Убрать начальную точку</button>
             </div>
         </dialog>
+        <dialog class="walk-personal-dialog" id="replace-route" aria-labelledby="replace-route-title">
+            <h2 id="replace-route-title">Заменить места в прогулке?</h2>
+            <p>Подберём три места рядом. Если вы выбрали начальную точку, она сохранится.</p>
+            <div class="walk-origin-dialog__actions">
+                <button class="primary-button" type="button" data-random-confirm>Заменить</button>
+                <button class="secondary-button" type="button" data-panel-close>Отмена</button>
+            </div>
+        </dialog>
+        {% if request.user.is_authenticated %}
         <dialog class="walk-personal-dialog" id="walk-personal-points" data-walk-points-dialog aria-labelledby="walk-personal-title">
             <button class="map-sheet__close" type="button" data-walk-points-close aria-label="Закрыть выбор моих точек">{% include "includes/icon.html" with name="close" %}</button>
             <h2 id="walk-personal-title">Мои точки</h2>
@@ -117,6 +135,9 @@
             <div class="walk-personal-choices" data-walk-personal-points></div>
             <a class="text-link" href="{% url 'catalog:event_map' %}">Добавить новую точку на карте</a>
         </dialog>
+        {% else %}
+        {% include "includes/points_login.html" %}
+        {% endif %}
         <dialog class="route-name-dialog" data-route-dialog aria-labelledby="route-dialog-title">
             <button class="panel-close round-button" type="button" data-panel-close aria-label="Закрыть">{% include "includes/icon.html" with name="close" %}</button>
             <form data-save-walk-form>

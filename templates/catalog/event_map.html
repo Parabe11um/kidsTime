@@ -11,7 +11,6 @@
     <div class="map-shell"
          data-map-root
          data-endpoint="{% url 'catalog:map_events_api' %}?{{ active_filters }}"
-         data-points-module="{% static 'js/map-points.js' %}"
          {% if center %}data-center-lat="{{ center.y|unlocalize }}" data-center-lng="{{ center.x|unlocalize }}"{% endif %}
          data-map-enabled="{% if YANDEX_MAPS_API_KEY %}true{% else %}false{% endif %}">
         <div class="map-toolbar">
@@ -25,7 +24,7 @@
                 <input id="map-search"
                        type="search"
                        name="q"
-                       placeholder="Название, место или район">
+                       value="{{ request.GET.q }}" placeholder="Название, место или район">
                 <button type="submit" aria-label="Найти">{% include "includes/icon.html" with name="search" %}</button>
             </form>
             <a class="map-toolbar__filter"
@@ -35,12 +34,14 @@
         {% include "includes/catalog_credits.html" %}
         <div id="events-map" class="events-map" aria-label="Карта мероприятий и моих точек"></div>
         <div class="map-events-status" data-map-events-status role="status" hidden>
-            <span>Не удалось загрузить мероприятия. Мои точки доступны.</span>
+            <span>Не удалось загрузить места.</span>
             <button type="button" class="text-link" data-map-events-retry>Повторить</button>
         </div>
+        <p class="map-events-status" data-map-empty role="status" hidden>По вашему запросу мест не найдено. <a class="text-link" href="{% url 'catalog:event_map' %}">Все места</a></p>
         <div class="map-unavailable" data-map-unavailable hidden>
             <strong>Карта временно недоступна</strong>
-            <p>Свои точки можно сохранить по координатам. Мероприятия доступны в списке событий.</p>
+            <p>Выберите место из каталога, чтобы добавить его в прогулку.</p>
+            <select data-map-list aria-label="Места из каталога" hidden></select>
             <a href="{% url 'catalog:event_list' %}">Открыть список мероприятий</a>
         </div>
         <aside class="map-sheet" data-map-sheet hidden aria-live="polite">
@@ -70,6 +71,7 @@
                             data-walk-active-label="✓ В прогулке"
                             aria-pressed="false">+ В прогулку</button>
                 </div>
+                <a class="map-sheet__details" href="{% url 'catalog:walk_builder' %}">Открыть маршрут {% include "includes/icon.html" with name="arrow-right" %}</a>
                 <a class="map-sheet__details" data-map-sheet-link>Подробнее о мероприятии {% include "includes/icon.html" with name="arrow-right" %}</a>
             </div>
         </aside>

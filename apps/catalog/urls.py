@@ -15,6 +15,7 @@ urlpatterns = [
     path("walks/", views.saved_walks, name="saved_walks"),
     path("api/map/", views.map_events_api, name="map_events_api"),
     path("api/walk/", views.walk_events_api, name="walk_events_api"),
+    path("api/walk/points-key/", routing_views.personal_points_key, name="personal_points_key"),
     path("api/walk/random/", routing_views.walk_random, name="walk_random"),
     path("api/walk/times/", routing_views.walk_route_times, name="walk_route_times"),
     path("api/walk/geocode/", routing_views.walk_geocode, name="walk_geocode"),

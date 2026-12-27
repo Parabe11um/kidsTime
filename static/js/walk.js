@@ -46,8 +46,8 @@
 
   async function generateWalk() {
     const origin = walk.getOrigin();
-    if (!origin) {
-      openOrigin(randomButton);
+    if (!origin && walk.getOriginRef()) {
+      randomMessage("Выберите доступную начальную точку или уберите её.");
       return;
     }
     if (randomRequest) return;
@@ -55,22 +55,23 @@
     const request = new AbortController();
     randomRequest = request;
     randomButton.disabled = true;
-    randomMessage("Подбираем места рядом с начальной точкой…");
+    randomMessage("Подбираем три места рядом…");
     try {
-      const data = await post(root.dataset.randomEndpoint, { origin: { lat: origin.lat, lng: origin.lng } }, request.signal);
+      const data = await post(root.dataset.randomEndpoint, { origin: origin ? { lat: origin.lat, lng: origin.lng } : null }, request.signal);
       if (request.signal.aborted || root.classList.contains("is-saved")) {
         randomMessage("");
         return;
       }
       if (!Array.isArray(data.ids)) throw new Error("walk unavailable");
-      if (!data.ids.length) {
-        randomMessage("Поблизости пока нет подходящих мест. Выберите другую начальную точку.");
+      if (data.ids.length !== 3 || walk.normalizeIds(data.ids).length !== 3) {
+        randomMessage(origin ? "Рядом нет трёх подходящих мест. Выберите другую начальную точку или уберите её." : "Пока нет трёх подходящих мест рядом. Попробуйте позже.");
         return;
       }
       randomRequest = null;
       walk.replaceIds(data.ids);
-      randomMessage("");
+      randomMessage("Маршрут готов. Проверьте часы работы перед прогулкой.");
       walk.notice("Случайный маршрут готов");
+      root.querySelector("[data-walk-list]").scrollIntoView({ block: "start" });
     } catch (error) {
       if (request.signal.aborted) return;
       randomMessage(error.status === 429 ? "Слишком много попыток. Попробуйте позже." : "Не удалось подобрать маршрут. Попробуйте ещё раз.");
@@ -82,9 +83,10 @@
   function paintOrigin() {
     const point = walk.getOrigin();
     const missing = Boolean(walk.getOriginRef() && !point);
+    root.querySelector("[data-origin-number]").textContent = point ? "1" : "+";
     root.querySelector("[data-walk-origin-title]").textContent = point?.source === "geolocation" ? "Ваше текущее местоположение" : "Начальная точка";
     root.querySelector("[data-walk-origin-label]").textContent = point ? (point.label || pointText(point)) : missing ? "Личная точка удалена — выбрать другую" : "Выбрать на карте";
-    root.querySelector("[data-origin-clear]").hidden = !point && !missing;
+    root.querySelector("[data-origin-clear]").hidden = addingStop() || (!point && !missing);
     if (missing) { originMessage("Начальная точка недоступна. Выберите другую или уберите начало маршрута."); originStatus.dataset.missingPoint = "true"; }
     else if (originStatus.dataset.missingPoint) { originMessage(""); delete originStatus.dataset.missingPoint; }
   }
@@ -92,9 +94,24 @@
     originStatus.textContent = text; originStatus.hidden = !text;
     if (dialog.open) dialogStatus.textContent = text;
   }
+  const placeSelect = root.querySelector("[data-map-list]");
+  const catalogOpener = root.querySelector("[data-walk-catalog-open]");
+  const addingStop = () => opener === catalogOpener;
+  const catalogRetry = root.querySelector("[data-catalog-retry]");
+  const catalog = walk.places.createCatalogLayer(root.dataset.catalogEndpoint, placeSelect, catalogRetry,
+    (place, recenter) => {
+      candidate = { lng: place.lng, lat: place.lat, label: place.title, source: "catalog", eventId: String(place.id) };
+      paintCandidate(recenter);
+    }, count => { catalogRetry.hidden = count !== null; });
   function paintCandidate(recenter = false) {
-    confirm.disabled = !validPoint(candidate);
-    selection.textContent = candidate ? (candidate.label || `Выбрана точка: ${pointText(candidate)}`) : "Точка пока не выбрана.";
+    const id = candidate?.eventId;
+    const duplicate = id && walk.getIds().includes(id);
+    const start = addingStop() && samePoint(candidate, walk.getOrigin());
+    confirm.disabled = !validPoint(candidate) || Boolean(duplicate || start || (addingStop() && !id));
+    selection.textContent = candidate ? (candidate.label || pointText(candidate)) : "Точка пока не выбрана.";
+    if (duplicate) selection.textContent += " — уже в маршруте";
+    if (start) selection.textContent += " — начало маршрута";
+    placeSelect.value = id || "";
     const form = root.querySelector("[data-origin-coordinate-form]");
     form.elements.lat.value = candidate ? candidate.lat.toFixed(6) : "";
     form.elements.lng.value = candidate ? candidate.lng.toFixed(6) : "";
@@ -102,9 +119,9 @@
     if (marker) { map.removeChild(marker); marker = null; }
     if (candidate) {
       const pin = document.createElement("div"); pin.className = "walk-origin-pin"; pin.setAttribute("aria-hidden", "true");
-      const number = document.createElement("span"); number.textContent = "1"; pin.append(number);
+      const number = document.createElement("span"); number.textContent = addingStop() ? "+" : "1"; pin.append(number);
       marker = new window.ymaps3.YMapMarker({
-        coordinates: [candidate.lng, candidate.lat], draggable: true,
+        coordinates: [candidate.lng, candidate.lat], draggable: !addingStop(), zIndex: 1000,
         onDragEnd: coords => {
           const point = { lng: coords[0], lat: coords[1], source: "map" };
           if (validPoint(point)) { candidate = point; paintCandidate(); }
@@ -132,44 +149,61 @@
     }).catch(error => { apiPromise = null; throw error; });
     return apiPromise;
   }
+  const mapNode = root.querySelector("[data-origin-map]");
+  function mapHint() {
+    dialogStatus.textContent = addingStop() ? "Выберите место на карте или в списке." : "Выберите место из каталога или укажите точку на карте.";
+  }
   async function loadMap() {
-    if (map) { paintCandidate(true); return; }
+    if (map) {
+      mapHint();
+      if (!candidate) {
+        const first = walk.getOrigin() || walk.getEvents()[0];
+        map.update({ location: { center: first ? [first.lng, first.lat] : [37.6176, 55.7558], zoom: first ? 13 : 11 } });
+      }
+      paintCandidate(true);
+      return;
+    }
     if (mapPromise) return mapPromise;
     dialogStatus.textContent = "Загружаем карту…";
     mapPromise = (async () => {
       try {
         const api = await loadApi();
         const first = candidate || walk.getEvents()[0];
-        map = new api.YMap(root.querySelector("[data-origin-map]"), {
+        mapNode.hidden = false;
+        map = new api.YMap(mapNode, {
           location: { center: first ? [first.lng, first.lat] : [37.6176, 55.7558], zoom: first ? 14 : 11 },
         });
         map.addChild(new api.YMapDefaultSchemeLayer({}));
         map.addChild(new api.YMapDefaultFeaturesLayer({}));
-        map.addChild(new api.YMapListener({ layer: "any", onClick: (_object, event) => {
+        catalog.attach(map);
+        map.addChild(new api.YMapListener({ layer: "any", onClick: (object, event) => {
+          if (addingStop() || object?.type === "marker") return;
           const point = { lng: event.coordinates[0], lat: event.coordinates[1], source: "map" };
           if (validPoint(point)) { candidate = point; paintCandidate(); dialogStatus.textContent = "Проверьте точку и нажмите «Начать отсюда»."; }
         } }));
         root.querySelector("[data-origin-map-retry]").hidden = true;
-        dialogStatus.textContent = "Нажмите на карту, чтобы выбрать начальную точку.";
+        mapHint();
         paintCandidate(true);
       } catch (_) {
-        dialogStatus.textContent = "Карта пока недоступна. Можно определить местоположение или указать координаты.";
+        map = null;
+        mapNode.hidden = true;
+        dialogStatus.textContent = "Карта временно недоступна. Место можно выбрать из списка.";
         root.querySelector("[data-origin-map-retry]").hidden = !root.dataset.mapKey;
-        root.querySelector("[data-origin-coordinates]").open = true;
       } finally { mapPromise = null; }
     })();
     return mapPromise;
   }
   function openOrigin(button) {
     opener = button;
-    candidate = walk.getOrigin();
-    const isRandom = opener === randomButton;
-    confirm.textContent = isRandom ? "Построить маршрут" : "Начать отсюда";
-    root.querySelector("[data-random-replace-note]").hidden = !isRandom || !walk.getIds().length;
+    candidate = addingStop() ? null : walk.getOrigin();
+    confirm.textContent = addingStop() ? "Добавить в маршрут" : "Начать отсюда";
+    dialog.querySelector("h2").textContent = addingStop() ? "Куда пойдём?" : "Откуда начнём прогулку?";
+    dialog.querySelectorAll("[data-origin-only]").forEach(node => { node.hidden = addingStop(); });
+    paintOrigin();
     root.querySelector("[data-origin-results]")?.replaceChildren();
     dialog.showModal();
-    root.querySelectorAll("[data-walk-origin-open]").forEach(node => node.setAttribute("aria-expanded", "true"));
-    if (button === randomButton) randomButton.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-expanded", "true");
+    catalog.load();
     paintCandidate(); loadMap();
   }
   function applyOrigin(point) {
@@ -212,7 +246,17 @@
 
   root.querySelectorAll("[data-walk-origin-open]").forEach(button => button.addEventListener("click", () => openOrigin(button)));
   root.querySelectorAll("[data-walk-locate]").forEach(button => button.addEventListener("click", locate));
-  randomButton.addEventListener("click", () => openOrigin(randomButton));
+  catalogOpener.addEventListener("click", () => openOrigin(catalogOpener));
+  const replaceDialog = root.querySelector("#replace-route");
+  const requestRandomWalk = () => {
+    if (walk.getIds().length) replaceDialog.showModal();
+    else generateWalk();
+  };
+  randomButton.addEventListener("click", requestRandomWalk);
+  root.querySelector("[data-random-confirm]").addEventListener("click", () => {
+    replaceDialog.close();
+    generateWalk();
+  });
   const cancelRandom = () => {
     randomRequest?.abort();
     randomMessage("");
@@ -220,10 +264,20 @@
   document.addEventListener("kidstime:walk-changed", cancelRandom);
   confirm.addEventListener("click", () => {
     if (!validPoint(candidate)) return;
-    if (applyOrigin({ ...candidate }) === false) return;
+    if (candidate.eventId && walk.getIds().includes(candidate.eventId)) { paintCandidate(); return; }
+    if (addingStop()) {
+      if (!candidate.eventId || samePoint(candidate, walk.getOrigin())) { paintCandidate(); return; }
+      if (walk.getIds().length >= Number(root.dataset.limit)) {
+        dialogStatus.textContent = `В маршрут можно добавить до ${root.dataset.limit} мест.`;
+        return;
+      }
+      walk.replaceIds([...walk.getIds(), candidate.eventId]);
+      walk.notice("Место добавлено в маршрут");
+    } else {
+      if (applyOrigin({ ...candidate }) === false) return;
+      walk.notice("Начальная точка выбрана");
+    }
     dialog.close();
-    if (opener === randomButton) generateWalk();
-    else walk.notice("Начальная точка выбрана");
   });
   root.querySelector("[data-origin-clear]").addEventListener("click", () => { if (applyOrigin(null) !== false) dialog.close(); });
   root.querySelector("[data-origin-map-retry]").addEventListener("click", loadMap);
@@ -231,10 +285,9 @@
     geoRevision++; searchRevision++; setLocateBusy(false);
     const searchButton = root.querySelector("[data-origin-search] button");
     if (searchButton) searchButton.disabled = false;
-    root.querySelectorAll("[data-walk-origin-open]").forEach(node => node.setAttribute("aria-expanded", "false"));
-    randomButton.setAttribute("aria-expanded", "false");
+    opener?.setAttribute("aria-expanded", "false");
     const returnTo = opener?.isConnected ? opener : root.querySelector("[data-walk-origin-open]");
-    returnTo?.focus({ preventScroll: true });
+    if (!document.querySelector("dialog[open]")) returnTo?.focus({ preventScroll: true });
   });
   root.querySelector("[data-origin-coordinate-form]").addEventListener("submit", event => {
     event.preventDefault();
@@ -306,17 +359,19 @@
       origins.append(chooseOrigin);
     });
   }
-  personalOpener.addEventListener("click", () => {
-    renderPersonalChoices(); personalDialog.showModal(); personalOpener.setAttribute("aria-expanded", "true");
-  });
-  root.querySelector("[data-walk-points-close]").addEventListener("click", () => personalDialog.close());
-  personalDialog.addEventListener("close", () => { personalOpener.setAttribute("aria-expanded", "false"); personalOpener.focus(); });
-  document.addEventListener("kidstime:personal-points-changed", renderPersonalChoices);
-  renderPersonalChoices();
+  if (personalOpener) {
+    personalOpener.addEventListener("click", () => {
+      renderPersonalChoices(); personalDialog.showModal(); personalOpener.setAttribute("aria-expanded", "true");
+    });
+    root.querySelector("[data-walk-points-close]").addEventListener("click", () => personalDialog.close());
+    personalDialog.addEventListener("close", () => { personalOpener.setAttribute("aria-expanded", "false"); personalOpener.focus(); });
+    document.addEventListener("kidstime:personal-points-changed", renderPersonalChoices);
+    renderPersonalChoices();
+  }
   const url = new URL(window.location.href);
   if (url.searchParams.get("random") === "1" && !url.searchParams.has("route")) {
     url.searchParams.delete("random");
     window.history.replaceState(window.history.state, "", url);
-    openOrigin(randomButton);
+    requestRandomWalk();
   }
 })();
