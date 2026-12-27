@@ -1,13 +1,14 @@
 from datetime import datetime, time, timedelta
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Event, EventSession
 
 
+@override_settings(SHOW_DEMO_EVENTS=True)
 class DesktopSearchTests(TestCase):
     @classmethod
     def setUpTestData(cls):

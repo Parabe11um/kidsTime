@@ -1,6 +1,7 @@
 from decimal import Decimal
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.contrib.gis.db import models
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -8,6 +9,11 @@ from django.utils import timezone
 
 from . import opening
 from .demo_media import resolve_demo_cover_url
+
+
+DEMO_SOURCE_NAME = "Демонстрационные данные"
+DEMO_ORGANIZER_NAME = "Демо-редакция KidsTime"
+DEMO_SOURCE_URL = "https://example.com"
 
 
 class PublicationStatus(models.TextChoices):
@@ -161,7 +167,14 @@ class Venue(models.Model):
 class EventQuerySet(models.QuerySet):
     def visible(self):
         today = timezone.localdate()
-        return self.filter(status=PublicationStatus.PUBLISHED).filter(
+        events = self.filter(status=PublicationStatus.PUBLISHED)
+        if not settings.SHOW_DEMO_EVENTS:
+            # Also recognize seeded records if the source was renamed in admin.
+            events = events.exclude(
+                models.Q(source__name=DEMO_SOURCE_NAME)
+                | models.Q(organizer__name=DEMO_ORGANIZER_NAME, source_url=DEMO_SOURCE_URL)
+            )
+        return events.filter(
             models.Q(published_until__isnull=True) | models.Q(published_until__gte=today)
         ).filter(
             models.Q(available_until__isnull=True) | models.Q(available_until__gte=today)

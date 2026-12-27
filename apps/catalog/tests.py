@@ -31,6 +31,7 @@ from .models import (
 from .services.imports import ImportPromotionError, promote_imported_event
 
 
+@override_settings(SHOW_DEMO_EVENTS=True)
 class PublicPagesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
