@@ -32,6 +32,7 @@
                href="{% url 'catalog:event_list' %}?{{ active_filters }}">Фильтры</a>
         </div>
         {% include "includes/map_points.html" %}
+        {% include "includes/catalog_credits.html" %}
         <div id="events-map" class="events-map" aria-label="Карта мероприятий и моих точек"></div>
         <div class="map-events-status" data-map-events-status role="status" hidden>
             <span>Не удалось загрузить мероприятия. Мои точки доступны.</span>

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
 from django.contrib.gis.db import models
@@ -308,13 +308,6 @@ class Event(models.Model):
         return f"{self.age_from}–{self.age_to} лет"
 
     @property
-    def visit_links(self):
-        for title, urls in self.visit_sources.items():
-            for url in urls:
-                if urlsplit(url).scheme in {"http", "https"}:
-                    yield title, url
-
-    @property
     def visit_timetable(self):
         return opening.timetable(list(self.visiting_hours.all()), timezone.localdate())
 
@@ -418,6 +411,13 @@ class EventImage(models.Model):
         ordering = ("-is_cover", "sort_order", "pk")
         verbose_name = "Изображение мероприятия"
         verbose_name_plural = "Изображения мероприятия"
+
+    @property
+    def credit_title(self):
+        source = urlsplit(self.source_url)
+        if source.hostname == "commons.wikimedia.org" and source.path.startswith("/wiki/File:"):
+            return unquote(source.path.removeprefix("/wiki/File:")).replace("_", " ")
+        return self.alt_text or self.event.title
 
     def __str__(self):
         return self.alt_text or f"Изображение для {self.event}"

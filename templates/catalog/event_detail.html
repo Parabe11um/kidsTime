@@ -76,18 +76,6 @@
                     {% if event.is_ongoing %}
                         {% if event.children_notes %}<div class="visit-notes"><strong>С детьми</strong>{{ event.children_notes|linebreaks }}</div>{% endif %}
                         {% if event.ticket_notes %}<div class="visit-notes"><strong>Вход и льготы</strong>{{ event.ticket_notes|linebreaks }}</div>{% endif %}
-                        {% if event.visit_sources %}
-                            <details class="visit-sources">
-                                <summary>Источники данных · {{ event.last_verified_at|date:"d.m.Y" }}</summary>
-                                {% for title, url in event.visit_links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ title }}</a>{% endfor %}
-                                <p>Геоданные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL 1.0</p>
-                            </details>
-                        {% endif %}
-                        {% for image in event.prefetched_images %}
-                            {% if image.author %}
-                                <p class="visit-credit">Фото · <a href="{{ image.source_url }}" rel="noopener noreferrer" target="_blank">{{ image.author }}</a> · Wikimedia Commons · <a href="{{ image.license_url }}" rel="noopener noreferrer" target="_blank">{{ image.rights_note }}</a></p>
-                            {% endif %}
-                        {% endfor %}
                     {% endif %}
                     {% if event.organizer.phone %}<p><strong>Телефон:</strong> <a href="tel:{{ event.organizer.phone }}">{{ event.organizer.phone }}</a></p>{% endif %}
                     {% if event.duration_minutes %}<p><strong>Продолжительность:</strong> {{ event.duration_minutes }} мин.</p>{% endif %}
@@ -118,8 +106,8 @@
         {% if event.next_session %}<a class="secondary-button" href="{% url 'catalog:event_calendar' event.slug %}">Добавить в календарь</a>{% endif %}
     </div>
     </div>
-    {% if event.source_url %}
-        <a class="trust-card" href="{{ event.source_url }}" target="_blank" rel="noopener"><span>{% if event.is_ongoing %}Место на OpenStreetMap{% else %}Информация из первоисточника{% endif %}</span>{% if event.last_verified_at %}<span>от {{ event.last_verified_at|date:'d.m.Y' }}</span>{% endif %}</a>
+    {% if event.source_url and not event.is_ongoing %}
+        <a class="trust-card" href="{{ event.source_url }}" target="_blank" rel="noopener"><span>Информация из первоисточника</span>{% if event.last_verified_at %}<span>от {{ event.last_verified_at|date:'d.m.Y' }}</span>{% endif %}</a>
     {% endif %}
     </aside>
     </div>

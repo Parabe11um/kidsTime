@@ -7,6 +7,7 @@ app_name = "catalog"
 
 urlpatterns = [
     path("", views.event_list, name="event_list"),
+    path("about/photos/", views.photo_credits, name="photo_credits"),
     path("map/", views.event_map, name="event_map"),
     path("collections/nearby/", views.event_collection, {"collection": "nearby"}, name="nearby"),
     path("collections/popular/", views.event_collection, {"collection": "popular"}, name="popular"),

@@ -236,6 +236,19 @@ def event_collection(request, collection):
     )
 
 
+@require_safe
+def photo_credits(request):
+    published = Event.objects.visible().filter(venue__is_published=True)
+    photos = (
+        EventImage.objects.filter(event__in=published)
+        .exclude(author="", source_url="", license_url="")
+        .select_related("event")
+        .only("event__title", "event__slug", "alt_text", "author", "source_url", "license_url", "rights_note")
+        .order_by("event__title", "event_id", "-is_cover", "sort_order", "pk")
+    )
+    return render(request, "catalog/photo_credits.html", {"photos": photos})
+
+
 def event_detail(request, slug):
     event = get_object_or_404(_base_events(), slug=slug)
     gallery = [{"url": image.image.url, "alt": image.alt_text} for image in event.prefetched_images]
@@ -244,6 +257,9 @@ def event_detail(request, slug):
     return render(request, "catalog/event_detail.html", {
         "event": event,
         "gallery": gallery,
+        "has_photo_credit": any(
+            image.author or image.source_url or image.license_url for image in event.prefetched_images
+        ),
         "venue_events": _base_events().filter(venue=event.venue).exclude(pk=event.pk)[:6],
         "related_events": _base_events().filter(category=event.category).exclude(pk=event.pk)[:6],
     })
