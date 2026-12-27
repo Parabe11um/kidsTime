@@ -2,7 +2,7 @@ import io
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .categories import CATEGORY_SPECS, MOBILE_CATEGORY_ORDER, public_categories
@@ -59,6 +59,7 @@ class CategorySeedTests(TestCase):
         self.assertEqual(Category.objects.count(), 1)
 
 
+@override_settings(SHOW_DEMO_EVENTS=True)
 class CategoryNavigationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -176,6 +176,7 @@ class AccountFlowTests(TestCase):
         self.assertContains(self.client.get(reverse("core:profile")), "Зарегистрироваться")
 
 
+@override_settings(SHOW_DEMO_EVENTS=True)
 class AccountFavoritesTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -8,7 +8,6 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_SECURE_SSL_REDIRECT=(bool, False),
     DJANGO_SECURE_HSTS_SECONDS=(int, 0),
-    LOAD_DEMO_DATA=(bool, False),
     ROBOTS_NOINDEX=(bool, False),
 )
 
@@ -17,6 +16,7 @@ if (BASE_DIR / ".env").exists():
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="unsafe-local-kidstime-key")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
+SHOW_DEMO_EVENTS = env.bool("SHOW_DEMO_EVENTS", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 

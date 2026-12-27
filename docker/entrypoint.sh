@@ -7,7 +7,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     python manage.py migrate --noinput
 fi
 
-if [ "${LOAD_DEMO_DATA:-false}" = "true" ]; then
+if [ "${LOAD_DEMO_DATA:-false}" = "true" ] && [ "${SHOW_DEMO_EVENTS:-false}" = "true" ]; then
     echo "MODE=APPLY"
     echo "Создаются или обновляются демонстрационные карточки KidsTime"
     python manage.py seed_demo

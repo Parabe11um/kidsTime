@@ -8,6 +8,9 @@ from django.utils import timezone
 
 from apps.catalog.categories import seed_categories
 from apps.catalog.models import (
+    DEMO_ORGANIZER_NAME,
+    DEMO_SOURCE_NAME,
+    DEMO_SOURCE_URL,
     ActivityFormat,
     AvailabilityStatus,
     Event,
@@ -43,13 +46,13 @@ class Command(BaseCommand):
         categories, counters["categories"] = seed_categories()
 
         organizer, _ = Organizer.objects.update_or_create(
-            name="Демо-редакция KidsTime",
-            defaults={"website": "https://example.com", "is_partner": False},
+            name=DEMO_ORGANIZER_NAME,
+            defaults={"website": DEMO_SOURCE_URL, "is_partner": False},
         )
         source, _ = Source.objects.update_or_create(
-            name="Демонстрационные данные",
+            name=DEMO_SOURCE_NAME,
             defaults={
-                "url": "https://example.com",
+                "url": DEMO_SOURCE_URL,
                 "usage_notes": "Тестовый источник. Не публиковать как реальные мероприятия.",
                 "last_checked_at": timezone.now(),
             },
@@ -263,7 +266,7 @@ class Command(BaseCommand):
                     "venue": venues[spec["venue"]],
                     "organizer": organizer,
                     "source": source,
-                    "source_url": "https://example.com",
+                    "source_url": DEMO_SOURCE_URL,
                     "cover_url": spec["cover"],
                     "age_from": spec["age"][0],
                     "age_to": spec["age"][1],
