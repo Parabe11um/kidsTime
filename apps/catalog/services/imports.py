@@ -122,6 +122,8 @@ def _date(payload, key):
 @transaction.atomic
 def promote_imported_event(item: ImportedEvent):
     payload = item.normalized_payload
+    if payload.get("venue_card") and item.source.parser_code == "osm-moscow-family":
+        raise ImportPromotionError("Это карточка места. Используйте импорт бессрочных посещений.")
     title = str(item.title or payload.get("title") or "").strip()
     venue_name = str(payload.get("venue_name") or "").strip()
     address = str(payload.get("address") or "").strip()

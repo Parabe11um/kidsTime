@@ -6,8 +6,8 @@
     {% endif %}
     {% if not preview %}</a>{% endif %}
     <div class="spotlight-card__badges">
-        <span class="event-card__age">{{ event.age_from }}+</span>
-        {% if not event.is_free %}<span class="spotlight-card__photo-price">{{ event.display_price }}</span>{% endif %}
+        {% if event.age_from != None %}<span class="event-card__age">{{ event.age_from }}+</span>{% endif %}
+        {% if event.display_price and not event.is_free %}<span class="spotlight-card__photo-price">{{ event.display_price }}</span>{% endif %}
     </div>
     {% include "includes/favorite_button.html" %}
 </div>
